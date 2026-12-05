@@ -486,3 +486,40 @@ publicar es decisión del DM.
 - **Commits de la feature** (rama `feature/v1-2-equilibrio-mercado-mazmorra`, sin push):
   `cd957fd` datos · `26d6a50` app · `88c7fe1` docs · `36b2092` cierre de docs ·
   `ffe2736` precios + mobiliario desde el Excel · + test del pipeline.
+
+### L10 — Publicación (2026-12-05) y cómo se publica en este repo
+
+**Estado: la v1.2 está publicada y verificada en el sitio real.**
+
+- `main` estaba en `a8f1618` (la build del 2026-11-17) → fast-forward a `5e38fc5` (v1.1 + v1.2) →
+  push a `main` → `0c77e92` (`.nojekyll`). La rama `feature/v1-2-equilibrio-mercado-mazmorra` y
+  `feat/misiones-eventos-e-incidencias` también quedaron publicadas en `5e38fc5`.
+- **Verificado en `https://tisals.github.io/Companion-d-crawler/`**: `sw.js` con
+  `kikin-battles-v26` y `cards_metadata.json` en el `SHELL`; `cards_metadata.json` → 200 con
+  `meta.fuente = "listado de cartas2.xlsx"`; `index.html` con las 6 marcas de la v1.2 (pestaña
+  Mercado, `APP_VERSION = '1.2.0'`, `kikin_battles_hub_v9`, "Sorteo automático de eventos",
+  "Mercado de Campaña", "Incidencias de la Partida"); `js/algoritmo.js` y `js/catalogo.js` → 200.
+  La app real corre con **0 errores de consola**, SW activo, plan `sala pasillo … sala*`, 4 jefes,
+  `Runas enanas` avisada y la partida migrada de `kikin_battles_hub_v8` a `_v9` (conviven ambas
+  claves en `localStorage`: la v8 se leyó como fuente legada).
+- **La v1.1 nunca estuvo publicada**: el historial de builds de Pages tiene **una sola** corrida
+  desde el 2026-11-17 (la de hoy). Lo que el DM probaba en el celu era la build de noviembre.
+
+**LA REGLA DE PUBLICACIÓN DE ESTE REPO (importante):**
+1. **GitHub Pages construye desde `main`** (`gh api .../pages` → `build_type: legacy`,
+   `source.branch: main`; las corridas del workflow lo confirman con `head_branch: main`).
+   *Pushear una rama de feature no publica nada.*
+2. La rama por defecto del repo **también es `main`** (`git ls-remote --symref origin HEAD` →
+   `refs/heads/main`). El `refs/remotes/origin/HEAD` **local** puede apuntar a otra cosa: es un
+   ref stale del clon y hay que ignorarlo.
+3. El flujo correcto: `git push origin <rama-de-feature>` → `git checkout main` →
+   `git merge --ff-only <rama-de-feature>` → `git push origin main`.
+4. **Verificar la publicación en tres capas**, siempre con cache-busting (`?t=<timestamp>`):
+   (a) `raw.githubusercontent.com/<repo>/<rama>/<archivo>` → el contenido está en el repo;
+   (b) `https://<sitio>/<archivo>?t=…` → la build de Pages ya se reconstruyó (tarda ~2 min);
+   (c) abrir el sitio real y mirar la consola → corre de verdad. Un push "ok" **no** implica
+   sitio actualizado, y `raw` también sirve copias stale si no se busta la caché.
+5. Se agregó **`.nojekyll`** (vacío): Pages usa el camino legacy de Jekyll, que puede transformar
+   archivos (`.md`, los que empiezan con `_`) y hacer que lo servido difiera del repo. Con
+   `.nojekyll` los archivos se sirven byte a byte. En esta build los bytes coincidieron
+   exactamente con los blobs commiteados (comparado con `git hash-object`), pero fue coincidencia.
