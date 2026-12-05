@@ -2773,22 +2773,33 @@
                     ? appState.partyHeroes
                     : Array.from({ length: totalPlayers }, (_, i) => i);
                 const activeParty = partyIndices.map(i => LOCKED_HEROES[i]).filter(Boolean);
+                // En competitivo la etiqueta es el JUGADOR dueño del héroe, no la posición
+                // en la lista (si no, el panel miente de qué cuadrilla es cada héroe).
+                const esCompetitivo = (appState.gameMode === 'competitive');
+                const jugadorDeHeroe = {};
+                if (esCompetitivo) {
+                    const esc = escuadronesCompetitivos();
+                    Object.keys(esc).forEach(k => (esc[k] || []).forEach(h => { jugadorDeHeroe[h] = Number(k); }));
+                }
                 heroesList.innerHTML = activeParty.map((h, idx) => {
                     // Estadísticas efectivas: carta + equipo equipado + mobiliario (S3, S5, S7).
                     const st = statsDeHeroe(partyIndices[idx]) || { def: 0, atq: '0', vida: 0, bonoDef: 0, bonoAtq: 0 };
                     const extras = [];
                     if (st.bonoDef) extras.push(`+${st.bonoDef} def`);
                     if (st.bonoAtq) extras.push(`+${st.bonoAtq} atq`);
+                    const duenio = jugadorDeHeroe[partyIndices[idx]];
+                    const etiqueta = esCompetitivo ? ('P' + ((duenio !== undefined ? duenio : idx) + 1)) : ('P' + (idx + 1));
+                    const puntos = esCompetitivo ? (' · ' + costoDeHeroe(partyIndices[idx]) + ' pts') : '';
                     return `
                     <div class="p-2 rounded bg-[#16161f] border border-[#2a2a38] flex items-center gap-2">
                         <img src="${h.img}" class="w-9 h-11 rounded object-contain bg-black border border-indigo-900/70 shrink-0">
                         <div class="flex-1 overflow-hidden">
                             <div class="flex items-center justify-between">
                                 <span class="font-bold text-white text-xs truncate">${h.name}</span>
-                                <span class="text-[9px] text-indigo-400 font-bold">P${idx + 1}</span>
+                                <span class="text-[9px] text-indigo-400 font-bold">${etiqueta}</span>
                             </div>
                             <div class="text-[10px] text-[#9a9690] truncate">${h.stats}</div>
-                            <div class="text-[9px] text-emerald-300/90 truncate">Def ${st.def}${extras.length ? ' · ' + extras.join(' · ') : ''}</div>
+                            <div class="text-[9px] text-emerald-300/90 truncate">Def ${st.def}${extras.length ? ' · ' + extras.join(' · ') : ''}${puntos}</div>
                         </div>
                     </div>
                 `;}).join('');

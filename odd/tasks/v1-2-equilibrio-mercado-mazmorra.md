@@ -563,3 +563,8 @@ en ejecución, no sobre el código):
   **no** entra; el equipamiento también consume (12 + 2 del Lanza Cohetes = 14).
 - Panel: `P1: Robotex (12 pts) · Gemelos Tácticos (12 pts) = 24/40` · `P2: Astro Guerrero (12) =
   12/40` · `P3/P4: sin héroes = 0/40`.
+- **Etiqueta de la columna de héroes**: en competitivo la etiqueta `Pn` ahora sale del **jugador
+  dueño** del héroe (según `appState.escuadrones`), no de su posición en la lista, y muestra su
+  costo en puntos. Antes, con 3 jugadores, todos los héroes salían como `P1`,`P2`,`P3`,`P4` por
+  orden de lista aunque P1 tuviera dos héroes. Verificado: Robotex `P1 · 12 pts`, Gemelos `P1 ·
+  12 pts`, Astro `P2 · 12 pts`, Bicis `P3 · 12 pts`.
