@@ -502,8 +502,9 @@ publicar es decisión del DM.
   La app real corre con **0 errores de consola**, SW activo, plan `sala pasillo … sala*`, 4 jefes,
   `Runas enanas` avisada y la partida migrada de `kikin_battles_hub_v8` a `_v9` (conviven ambas
   claves en `localStorage`: la v8 se leyó como fuente legada).
-- **La v1.1 nunca estuvo publicada**: el historial de builds de Pages tiene **una sola** corrida
-  desde el 2026-11-17 (la de hoy). Lo que el DM probaba en el celu era la build de noviembre.
+- **La v1.1 nunca estuvo publicada**: entre el build del 2026-11-17 (`a8f1618`) y la publicación
+  de hoy **no hubo ninguna otra build de Pages** — el historial pasa directo de `a8f1618` a
+  `5e38fc5` (v1.2). Lo que el DM probaba en el celu era la build de noviembre.
 
 **LA REGLA DE PUBLICACIÓN DE ESTE REPO (importante):**
 1. **GitHub Pages construye desde `main`** (`gh api .../pages` → `build_type: legacy`,
@@ -523,3 +524,42 @@ publicar es decisión del DM.
    archivos (`.md`, los que empiezan con `_`) y hacer que lo servido difiera del repo. Con
    `.nojekyll` los archivos se sirven byte a byte. En esta build los bytes coincidieron
    exactamente con los blobs commiteados (comparado con `git hash-object`), pero fue coincidencia.
+
+### L11 — Corrección del modo competitivo (2026-12-05)
+
+El DM pidió verificar tres reglas del competitivo. **Dos de tres fallaban** (medido sobre la app
+en ejecución, no sobre el código):
+
+| Regla | Antes | Ahora |
+|-------|-------|-------|
+| Sin apariciones de monstruos | ❌ **9 celdas con monstruos** (Neofitos, Elementales, Cria Dragón, Medusa, Espectro, Impostor, Camuflador, Huggy-Kissy, Pictal) | ✅ **0 celdas con monstruos** |
+| Tablero 100% revelado | ✅ 36/36 | ✅ 36/36 |
+| Cuadrillas por jugador según puntos de despliegue | ❌ presupuesto **global** (24 pts usados contra 20) | ✅ **una cuadrilla por jugador**, cada una con su presupuesto |
+
+**Qué se cambió**
+1. `generateRandomTileTokens` respeta el modo: en **competitivo no se generan enemigos** (se
+   juegan los jugadores entre sí). El modo se consulta una sola vez, por token.
+2. **Cuadrillas por jugador** (`appState.escuadrones`): `{ <jugador>: [índices de héroe] }`.
+   - `puntosDeCuadrilla(jugador)` = costo de sus héroes + el PD del equipamiento que llevan.
+   - `puedeAnadirHeroeEnCuadrilla(jugador, héroe)` bloquea si se pasa el presupuesto; quitar
+     siempre se puede; un héroe no puede estar en dos cuadrillas.
+   - El presupuesto por jugador es el mismo que la regla: **2-3 jugadores → 50 pts · 4-5 → 40 ·
+     6 → 20**.
+   - `sincronizarPartyDesdeEscuadrones()` deja la columna de héroes como la suma de las
+     cuadrillas, así el resto de la app no cambia.
+3. **Selector competitivo** (`🛒 Mercado → Cuadrillas por jugador → ✏️ Ajustar cuadrillas`): una
+   pestaña por jugador con su consumo, los puntos que le quedan y la lista de héroes (marca
+   `✓` los de esa cuadrilla y `· Pn` los de otro jugador).
+4. `adjustPlayers` en competitivo **agrega o quita jugadores** (y su cuadrilla) en vez de heroes.
+5. `setGameMode('competitive')` arma las cuadrillas desde el grupo actual y avisa si alguna
+   cuadrilla pasa el presupuesto.
+
+**Verificado en ejecución (app en el navegador):**
+- Competitivo con 6 jugadores: 36/36 celdas reveladas, **0 monstruos**, 6 bases
+  (`P1@0,0` … `P4@5,5`), 5 salas, `P1: Robotex(12) = 12/20` · `P2: Astro(12) = 12/20` ·
+  `P3..P6 vacías = 0/20`.
+- Enforcement: 6 jugadores (20 pts) → con 12 pts usados, **no** entra un segundo héroe;
+  2 jugadores (50 pts) → entran 4 héroes (48 pts); 4 jugadores (40 pts) → con 36 pts, el cuarto
+  **no** entra; el equipamiento también consume (12 + 2 del Lanza Cohetes = 14).
+- Panel: `P1: Robotex (12 pts) · Gemelos Tácticos (12 pts) = 24/40` · `P2: Astro Guerrero (12) =
+  12/40` · `P3/P4: sin héroes = 0/40`.

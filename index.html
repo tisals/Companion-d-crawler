@@ -685,6 +685,7 @@
 
             <div class="dm-card p-4 space-y-3">
                 <h3 class="text-sm font-bold text-[#c9a227]">🧙 Equipamiento del grupo</h3>
+                <div id="cuadrillasContainer" class="hidden"></div>
                 <div id="market-equipamiento" class="space-y-2"></div>
             </div>
         </section>
@@ -1267,6 +1268,7 @@
             roomRotation: 0,
             corridorsSinceLastRoom: 0,
             partyHeroes: [0, 1],
+            escuadrones: {},        // competitivo: { <jugador>: [índices de héroe] }
             adventureLogs: [],
             // --- Campaña v1.2 (datos y estado nuevos) ---
             seed: 20261205,          // semilla de la campaña: misma semilla, misma expedición
@@ -2156,6 +2158,8 @@
             let hasTreasure = false;
             let hasFurniture = false;
             const esTrono = !!(slot && slot.esTrono);
+            // En COMPETITIVO no hay monstruos: se juegan los jugadores entre sí (S11).
+            const sinMonstruos = (appState.gameMode === 'competitive');
 
             if (esSala) {
                 // En Sala Plegable 16x16: 90% enemigo, trampas, cofres y mobiliario.
@@ -2173,6 +2177,7 @@
                     hasTrap = true;
                 }
             }
+            if (sinMonstruos) hasEnemy = false;
 
             const enemyData = hasEnemy ? getRandomEnemyForTile(slot) : null;
             if (hasEnemy && !enemyData) {
@@ -2319,6 +2324,27 @@
             const newCount = Math.max(1, Math.min(6, current + delta));
             if (newCount === current) return;
 
+            if (appState.gameMode === 'competitive') {
+                // En competitivo cada jugador es una CUADRILLA con su propio presupuesto.
+                appState.players = newCount;
+                const esc = escuadronesCompetitivos();
+                if (delta > 0) {
+                    pickerCompetitivoJugador = newCount - 1;
+                    showHeroPickerModalCompetitivo();
+                } else {
+                    delete esc[String(newCount)];
+                    sincronizarPartyDesdeEscuadrones();
+                    renderFFSidebars();
+                    renderCuadrillasCompetitivas();
+                    renderMarket();
+                }
+                actualizarHud();
+                saveToLocalStorage();
+                addAdventureLog('👥', delta > 0 ? 'Jugador agregado' : 'Jugador retirado',
+                    `Competitivo: ${newCount} jugadores con ${presupuestoDeJugador()} pts de despliegue cada uno.`);
+                return;
+            }
+
             if (delta > 0) {
                 // Adding a hero: show picker so player chooses which hero joins
                 showHeroPickerModal(newCount);
@@ -2398,6 +2424,195 @@
             addAdventureLog('⚔️', `${LOCKED_HEROES[heroIdx].name} se une`, `El grupo ahora tiene ${targetCount} héroes en mesa.`);
             renderFFSidebars();
             saveToLocalStorage();
+        }
+
+        // --- CUADRILLAS COMPETITIVAS (S11) ---
+        // En competitivo cada jugador tiene su PROPIA cuadrilla y su PROPIO presupuesto
+        // de despliegue (50 / 50 / 40 / 40 / 20 según la cantidad de jugadores).
+        // No hay monstruos: se enfrentan entre ellos.
+        function escuadronesCompetitivos() {
+            if (!appState.escuadrones || typeof appState.escuadrones !== 'object') appState.escuadrones = {};
+            const n = Math.max(1, appState.players || 2);
+            for (let i = 0; i < n; i++) {
+                const k = String(i);
+                if (!Array.isArray(appState.escuadrones[k])) appState.escuadrones[k] = [];
+            }
+            Object.keys(appState.escuadrones).forEach(k => {
+                if (Number(k) >= n) delete appState.escuadrones[k];
+            });
+            return appState.escuadrones;
+        }
+
+        // Puntos que gasta la cuadrilla de un jugador: sus héroes + el equipamiento
+        // que esos héroes llevan equipado.
+        function puntosDeCuadrilla(playerIdx) {
+            const esc = escuadronesCompetitivos();
+            const heroes = esc[String(playerIdx)] || [];
+            let total = 0;
+            heroes.forEach(hIdx => { total += costoDeHeroe(hIdx); });
+            (appState.inventario || []).forEach(item => {
+                const enAlgunoDeEsta = (appState.equipamiento || {}) && Object.keys(appState.equipamiento).some(k => {
+                    const eq = appState.equipamiento[k] || {};
+                    const esHeroeDeEsta = heroes.indexOf(Number(k)) >= 0;
+                    return esHeroeDeEsta && ((eq.equipo || []).indexOf(item.nombre) >= 0 || (eq.habilidades || []).indexOf(item.nombre) >= 0);
+                });
+                if (enAlgunoDeEsta) total += Math.round(item.puntosDespliegue || 0);
+            });
+            return total;
+        }
+
+        function puedeAnadirHeroeEnCuadrilla(playerIdx, heroIdx) {
+            if (appState.gameMode !== 'competitive') return true;
+            const esc = escuadronesCompetitivos();
+            const lista = esc[String(playerIdx)] || [];
+            if (lista.indexOf(heroIdx) >= 0) return true;   // quitarlo siempre se puede
+            return (puntosDeCuadrilla(playerIdx) + costoDeHeroe(heroIdx)) <= presupuestoDeJugador();
+        }
+
+        // El grupo visible (columna de héroes) es la suma de las cuadrillas.
+        function sincronizarPartyDesdeEscuadrones() {
+            const esc = escuadronesCompetitivos();
+            const plano = [];
+            Object.keys(esc).forEach(k => {
+                (esc[k] || []).forEach(h => { if (plano.indexOf(h) < 0) plano.push(h); });
+            });
+            appState.partyHeroes = plano;
+            return plano;
+        }
+
+        function elegirHeroeCompetitivo(playerIdx, heroIdx) {
+            const esc = escuadronesCompetitivos();
+            const k = String(playerIdx);
+            const lista = esc[k];
+            const pos = lista.indexOf(heroIdx);
+            if (pos >= 0) {
+                lista.splice(pos, 1);
+            } else {
+                if (!puedeAnadirHeroeEnCuadrilla(playerIdx, heroIdx)) {
+                    alert('No entra: la cuadrilla P' + (playerIdx + 1) + ' ya usa ' + puntosDeCuadrilla(playerIdx) + ' de ' + presupuestoDeJugador() + ' pts.');
+                    return;
+                }
+                // Un héroe no puede estar en dos cuadrillas a la vez.
+                Object.keys(esc).forEach(otro => {
+                    if (otro !== k) {
+                        const i = esc[otro].indexOf(heroIdx);
+                        if (i >= 0) esc[otro].splice(i, 1);
+                    }
+                });
+                lista.push(heroIdx);
+            }
+            sincronizarPartyDesdeEscuadrones();
+            saveToLocalStorage();
+            renderFFSidebars();
+            renderCuadrillasCompetitivas();
+            renderMarket();
+            renderPickerCompetitivo();
+        }
+
+        let pickerCompetitivoJugador = 0;
+
+        function showHeroPickerModalCompetitivo() {
+            let overlay = document.getElementById('hero-picker-overlay');
+            if (!overlay) {
+                overlay = document.createElement('div');
+                overlay.id = 'hero-picker-overlay';
+                overlay.className = 'fixed inset-0 z-[9999] flex items-center justify-center bg-black/70';
+                document.body.appendChild(overlay);
+            }
+            renderPickerCompetitivo();
+        }
+
+        function renderPickerCompetitivo() {
+            const overlay = document.getElementById('hero-picker-overlay');
+            if (!overlay) return;
+            const esc = escuadronesCompetitivos();
+            const n = appState.players || 2;
+            const jug = Math.max(0, Math.min(n - 1, pickerCompetitivoJugador));
+            pickerCompetitivoJugador = jug;
+            const limite = presupuestoDeJugador();
+            const usados = puntosDeCuadrilla(jug);
+            const restantes = limite - usados;
+            const enOtro = {};
+            Object.keys(esc).forEach(k => {
+                if (k !== String(jug)) (esc[k] || []).forEach(h => { enOtro[h] = Number(k); });
+            });
+
+            overlay.innerHTML = `
+                <div class="bg-[#12121a] border border-indigo-700 rounded-xl p-5 max-w-sm w-full mx-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+                    <h3 class="text-white font-bold text-base mb-1">Cuadrillas competitivas</h3>
+                    <p class="text-[11px] text-slate-400 mb-3">Cada jugador tiene <strong class="text-amber-300">${limite} pts</strong> de despliegue. Sin monstruos en el tablero.</p>
+                    <div class="flex flex-wrap gap-1.5 mb-3">
+                        ${Array.from({ length: n }, (_, i) => `
+                            <button onclick="cambiarJugadorPicker(${i})" class="px-2 py-1 rounded text-[10px] font-bold border ${i === jug ? 'bg-[#c9a227] text-black border-[#c9a227]' : 'bg-[#1c1c24] text-slate-300 border-[#2a2a40]'}">
+                                P${i + 1} · ${puntosDeCuadrilla(i)}/${limite}
+                            </button>`).join('')}
+                    </div>
+                    <div class="text-[10px] text-slate-300 mb-1">Le quedan <strong class="text-amber-300">${restantes} pts</strong> a P${jug + 1}</div>
+                    <div id="hero-picker-list" class="flex flex-col gap-1.5 max-h-52 overflow-y-auto">
+                        ${LOCKED_HEROES.map((h, idx) => {
+                            const enEsta = (esc[String(jug)] || []).indexOf(idx) >= 0;
+                            const taken = enOtro[idx] !== undefined;
+                            const costo = costoDeHeroe(idx);
+                            const alcanza = enEsta || (!taken && puedeAnadirHeroeEnCuadrilla(jug, idx));
+                            return `
+                            <button onclick="elegirHeroeCompetitivo(${jug}, ${idx})" ${alcanza ? '' : 'disabled'}
+                                class="flex items-center gap-2 p-1.5 rounded-lg border text-left ${alcanza ? 'bg-[#1a1a28] border-[#2a2a40] hover:border-indigo-500' : 'bg-[#12121a] border-[#2a2a38] opacity-40'}">
+                                <img src="${h.img}" class="w-8 h-10 object-contain bg-black rounded border border-indigo-900/60 shrink-0">
+                                <div class="min-w-0">
+                                    <div class="text-white text-xs font-bold truncate">${h.name}${enEsta ? ' ✓' : ''}${taken ? ' · P' + (enOtro[idx] + 1) : ''}</div>
+                                    <div class="text-[9px] text-slate-400">${costo} pts · ${h.stats}</div>
+                                </div>
+                            </button>`;
+                        }).join('')}
+                    </div>
+                    <button onclick="document.getElementById('hero-picker-overlay').remove()" class="mt-3 w-full py-2 rounded-lg bg-[#1c1c24] text-slate-300 text-sm hover:bg-[#2a2a38]">Listo</button>
+                </div>`;
+        }
+
+        function cambiarJugadorPicker(i) {
+            pickerCompetitivoJugador = i;
+            renderPickerCompetitivo();
+        }
+
+        // Panel de cuadrillas por jugador (se muestra en el Mercado).
+        function renderCuadrillasCompetitivas() {
+            const cont = document.getElementById('cuadrillasContainer');
+            if (!cont) return;
+            if (appState.gameMode !== 'competitive') {
+                cont.innerHTML = '';
+                cont.classList.add('hidden');
+                return;
+            }
+            const esc = escuadronesCompetitivos();
+            const n = appState.players || 2;
+            const limite = presupuestoDeJugador();
+            cont.classList.remove('hidden');
+            cont.innerHTML = `
+                <div class="p-2 rounded bg-[#121216] border border-indigo-900/50">
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                        <span class="text-[11px] font-bold text-indigo-300">👥 Cuadrillas por jugador</span>
+                        <span class="text-[9px] text-[#9a9690]">${limite} pts de despliegue por jugador</span>
+                    </div>
+                    ${Array.from({ length: n }, (_, i) => {
+                        const usados = puntosDeCuadrilla(i);
+                        const heroes = esc[String(i)] || [];
+                        const nombres = heroes.map(h => {
+                            const her = LOCKED_HEROES[h];
+                            const st = statsDeHeroe(h);
+                            return her ? (her.name + ' (' + costoDeHeroe(h) + ' pts' + (st && st.bonusDef ? ', +' + st.bonusDef + ' def' : '') + ')') : 'H' + (h + 1);
+                        });
+                        const excede = usados > limite;
+                        return `
+                        <div class="flex items-center justify-between gap-2 py-1 border-t border-[#2a2a38]">
+                            <div class="min-w-0">
+                                <span class="text-[10px] font-bold text-white">P${i + 1}</span>
+                                <span class="text-[10px] text-[#9a9690] truncate">${nombres.length ? nombres.join(' · ') : 'sin héroes'}</span>
+                            </div>
+                            <span class="text-[10px] font-bold shrink-0 ${excede ? 'text-rose-400' : (usados === limite ? 'text-amber-300' : 'text-emerald-300')}">${usados}/${limite} pts</span>
+                        </div>`;
+                    }).join('')}
+                    <button onclick="showHeroPickerModalCompetitivo()" class="mt-2 w-full py-1.5 rounded bg-[#1c1c24] border border-[#8a7020] text-[#c9a227] text-[10px] font-bold">✏️ Ajustar cuadrillas</button>
+                </div>`;
         }
 
         function adjustGold(delta) {
@@ -5069,6 +5284,8 @@
                     </div>
                 `;
             }).join('');
+
+            renderCuadrillasCompetitivas();
         }
 
         // --- MODO COMPETITIVO (S11) ---
@@ -5185,15 +5402,32 @@
 
             const labels = { coop: 'Cooperativo', competitive: 'Competitivo', dungeon: 'Dungeon Crawler' };
             document.getElementById('current-mode-badge').textContent = labels[mode];
-            // En competitivo el presupuesto de despliegue manda (S11): si el grupo
-            // actual ya lo excede, se avisa para que el DM lo ajuste.
+            // En competitivo el presupuesto de despliegue manda POR JUGADOR (S11): si
+            // alguna cuadrilla lo excede, se avisa para que el DM lo ajuste.
             if (mode === 'competitive') {
-                const usado = puntosDeDespliegueUsados();
+                const esc = escuadronesCompetitivos();
                 const limite = presupuestoDeJugador();
-                if (usado > limite) {
+                const excedidos = [];
+                Object.keys(esc).forEach(k => {
+                    const usados = puntosDeCuadrilla(Number(k));
+                    if (usados > limite) excedidos.push('P' + (Number(k) + 1) + ' (' + usados + ' pts)');
+                });
+                if (excedidos.length) {
                     addAdventureLog('⚠️', 'Presupuesto de despliegue excedido',
-                        `El grupo en mesa usa ${usado} pts y el límite para ${appState.players || 2} jugadores es ${limite} pts. Ajustá el grupo o el equipamiento.`);
+                        `Se pasa el límite de ${limite} pts por jugador: ${excedidos.join(', ')}. Ajustá las cuadrillas o el equipamiento.`);
                 }
+            }
+            if (mode === 'competitive') {
+                // Al entrar en competitivo se arman las cuadrillas: una por jugador.
+                const esc = escuadronesCompetitivos();
+                const todasVacias = Object.keys(esc).every(k => (esc[k] || []).length === 0);
+                if (todasVacias && appState.partyHeroes && appState.partyHeroes.length) {
+                    appState.partyHeroes.forEach((h, i) => {
+                        if (i < appState.players) esc[String(i)].push(h);
+                    });
+                    sincronizarPartyDesdeEscuadrones();
+                }
+                renderCuadrillasCompetitivas();
             }
             saveToLocalStorage();
         }
