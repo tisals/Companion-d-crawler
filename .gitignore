@@ -25,3 +25,7 @@ listado de cartas2.xlsx
 
 # Config local de Engram (memoria del agente)
 .engram/
+
+# Cache de Python de las herramientas
+__pycache__/
+*.pyc

@@ -314,7 +314,7 @@ PD 0 → 10 oro). Si el DM quiere otros precios, alcanza con agregar la columna 
 el sync la lee si existe.
 
 **Verificaciones ejecutadas:**
-- `node tools/test-algoritmo.mjs` → **26 de 26 tests OK** (dos corridas idénticas).
+- `node tools/test-algoritmo.mjs` → **29 de 29 tests OK** (26 originales + 3 de regresión `11b`/`10b`/`4f`; dos corridas idénticas).
 - `python tools/verificar-assets.py` → 54 imágenes verificadas, **0 problemas**.
 - `python tools/sync-cartas.py` → 14 enemigos, 11 equipo, 8 habilidades, 9 héroes, 5 mobiliario,
   5 misiones, 17 eventos; diferencial contra el Excel: **0 discrepancias**; diferencial contra
