@@ -1,0 +1,726 @@
+/* =============================================================
+   Kikin Battles — Suite de tests del núcleo de algoritmo
+   -------------------------------------------------------------
+   Runner: `node tools/test-algoritmo.mjs` (Node >= 18, sin dependencias).
+
+   Cubre S13 (algoritmo determinista, testeable y separado de la UI) y la
+   garantia anti-alucinacion de S12:
+     - RNG sembrado y reproducible
+     - plan de expedicion (sala/pasillo alternados + sala del trono)
+     - jefe de mision obligatorio en la sala 5
+     - no repeticion de enemigos dentro de la expedicion
+     - copias de cuadrilla con vida individual
+     - dano derivado de la carta
+     - botin sin repeticion
+     - rotacion de mercado (3-5 por categoria, sin inventar cartas)
+     - presupuesto de despliegue por cantidad de jugadores
+     - escala de peligro
+     - catalogo sin datos inventados + preservacion de ediciones manuales
+
+   Los modulos son CommonJS y este archivo es ESM: se cargan con
+   createRequire, en este orden (algoritmo.js publica global.KB y
+   catalogo.js lo consume).
+   ============================================================= */
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import assert from 'node:assert/strict';
+
+const require = createRequire(import.meta.url);
+const KB = require('../js/algoritmo.js');
+const KBCatalogo = require('../js/catalogo.js');
+
+/* -------------------------------------------------------------
+   Mini harness de asserts (sin dependencias)
+   ------------------------------------------------------------- */
+const tests = [];
+
+function test(nombre, fn) {
+    tests.push({ nombre, fn });
+}
+
+function run() {
+    let ok = 0;
+    const fallos = [];
+
+    console.log('Kikin Battles — tests del nucleo de algoritmo');
+    console.log('='.repeat(60));
+
+    for (const t of tests) {
+        try {
+            t.fn();
+            ok++;
+            console.log('OK    ' + t.nombre);
+        } catch (err) {
+            fallos.push({ nombre: t.nombre, err });
+            console.log('FAIL  ' + t.nombre);
+            console.log('      ' + (err && err.message ? err.message : String(err)));
+        }
+    }
+
+    console.log('='.repeat(60));
+    console.log(ok + ' de ' + tests.length + ' tests OK');
+    if (fallos.length) {
+        console.log(fallos.length + ' fallo(s):');
+        for (const f of fallos) console.log('  - ' + f.nombre);
+        process.exitCode = 1;
+        return false;
+    }
+    console.log('Todo OK.');
+    return true;
+}
+
+/* -------------------------------------------------------------
+   Fixtures
+   ------------------------------------------------------------- */
+function enemigo(nombre, categoria, vida, dmgMin, dmgMax, defensa) {
+    return {
+        nombre,
+        categoria,
+        vida,
+        dmgMin,
+        dmgMax,
+        defensa,
+        cantidad: 1
+    };
+}
+
+const ENEMIGOS = [
+    enemigo('Jefe Cthulhu', 'Jefe', 120, 25, 35, 4),
+    enemigo('Principal Elementales', 'Principal', 42, 22, 28, 4),
+    enemigo('Principal Pictal', 'Principal', 26, 15, 19, 0),
+    enemigo('Secundario Slime', 'Secundario', 20, 4, 6, 1),
+    enemigo('Secundario Murcielago', 'Secundario', 15, 3, 5, 0)
+];
+
+/* -------------------------------------------------------------
+   1. RNG determinista
+   ------------------------------------------------------------- */
+test('1. RNG determinista: createRng("x") dos veces => misma secuencia', () => {
+    const a = KB.createRng('x');
+    const b = KB.createRng('x');
+
+    const seqA = [a.next(), a.next(), a.next(), a.next(), a.next()];
+    const seqB = [b.next(), b.next(), b.next(), b.next(), b.next()];
+
+    assert.equal(a.seed, b.seed);
+    assert.deepEqual(seqA, seqB);
+    for (const v of seqA) {
+        assert.ok(v >= 0 && v < 1, 'el RNG debe devolver floats en [0,1)');
+    }
+});
+
+test('1b. RNG determinista: semillas distintas => secuencias distintas', () => {
+    const a = KB.createRng('semilla-a');
+    const b = KB.createRng('semilla-b');
+    assert.notEqual(a.seed, b.seed);
+
+    const seqA = [];
+    const seqB = [];
+    for (let i = 0; i < 8; i++) {
+        seqA.push(a.next());
+        seqB.push(b.next());
+    }
+    assert.notDeepEqual(seqA, seqB);
+});
+
+/* -------------------------------------------------------------
+   2. Plan de expedicion
+   ------------------------------------------------------------- */
+test('2. buildExpeditionPlan({salas:5}) => 9 slots, alternados, ultimo es trono', () => {
+    const plan = KB.buildExpeditionPlan({ salas: 5 });
+
+    assert.equal(plan.length, 9, '5 salas + 4 pasillos = 9 slots');
+
+    const tipos = plan.map(s => s.tipo);
+    assert.equal(tipos[0], 'sala', 'empieza en sala');
+    assert.equal(tipos[tipos.length - 1], 'sala', 'termina en sala');
+
+    for (let i = 1; i < plan.length; i++) {
+        assert.notEqual(tipos[i], tipos[i - 1],
+            'nunca dos slots iguales seguidos (indices ' + (i - 1) + ' y ' + i + ')');
+    }
+
+    const tronos = plan.filter(s => s.esTrono);
+    assert.equal(tronos.length, 1, 'hay exactamente un slot de trono');
+    assert.equal(plan[plan.length - 1].esTrono, true, 'el ultimo slot es el trono');
+
+    // Exactly one pasillo between each pair of consecutive rooms.
+    const salas = plan.filter(s => s.tipo === 'sala');
+    assert.equal(salas.length, 5);
+    for (let i = 1; i < salas.length; i++) {
+        const idx = plan.indexOf(salas[i]);
+        assert.equal(plan[idx - 1].tipo, 'pasillo',
+            'entre la sala ' + i + ' y la sala ' + (i + 1) + ' hay un pasillo');
+        assert.equal(plan[idx - 2].tipo, 'sala',
+            'el pasillo intermedio no se repite');
+    }
+
+    // The throne room is the last room of the expedition.
+    assert.equal(salas[salas.length - 1].esTrono, true);
+    assert.equal(salas[salas.length - 1].numeroSala, 5);
+    for (let i = 0; i < salas.length - 1; i++) {
+        assert.equal(salas[i].esTrono, false, 'solo la ultima sala es trono');
+    }
+});
+
+test('2b. buildExpeditionPlan: patron alternado valido para 1..8 salas', () => {
+    for (let salas = 1; salas <= 8; salas++) {
+        const plan = KB.buildExpeditionPlan({ salas });
+        assert.equal(plan.length, salas * 2 - 1, 'slots para ' + salas + ' salas');
+        assert.equal(plan[0].tipo, 'sala');
+        assert.equal(plan[plan.length - 1].tipo, 'sala');
+        assert.equal(plan[plan.length - 1].esTrono, true);
+        assert.equal(plan.filter(s => s.tipo === 'sala').length, salas);
+        assert.equal(plan.filter(s => s.tipo === 'pasillo').length, salas - 1);
+        for (let i = 1; i < plan.length; i++) {
+            assert.notEqual(plan[i].tipo, plan[i - 1].tipo);
+        }
+    }
+});
+
+/* -------------------------------------------------------------
+   3. slotDeSala
+   ------------------------------------------------------------- */
+test('3. slotDeSala(plan, 3) => 3ra sala; slotDeSala(plan, 5) => sala del trono', () => {
+    const plan = KB.buildExpeditionPlan({ salas: 5 });
+
+    const s3 = KB.slotDeSala(plan, 3);
+    assert.ok(s3, 'la sala 3 existe en el plan');
+    assert.equal(s3.tipo, 'sala');
+    assert.equal(s3.numeroSala, 3);
+    assert.equal(s3.esTrono, false);
+
+    const s5 = KB.slotDeSala(plan, 5);
+    assert.ok(s5, 'la sala 5 existe en el plan');
+    assert.equal(s5.tipo, 'sala');
+    assert.equal(s5.numeroSala, 5);
+    assert.equal(s5.esTrono, true);
+    assert.equal(s5, plan[plan.length - 1], 'la sala 5 es el ultimo slot del plan');
+
+    assert.equal(KB.slotDeSala(plan, 6), null, 'una sala inexistente devuelve null');
+});
+
+/* -------------------------------------------------------------
+   4. selectEnemigoParaSlot
+   ------------------------------------------------------------- */
+test('4a. slot de trono + jefe de mision => devuelve exactamente ese jefe', () => {
+    const res = KB.selectEnemigoParaSlot({
+        slot: { tipo: 'sala', esTrono: true },
+        enemigos: ENEMIGOS,
+        jefeMision: 'Jefe Cthulhu',
+        rng: KB.createRng('trono')
+    });
+
+    assert.ok(res, 'el trono siempre tiene enemigo');
+    assert.equal(res.enemigo.nombre, 'Jefe Cthulhu');
+    assert.equal(res.forzado, true);
+});
+
+test('4b. slot de sala => devuelve un enemigo Principal', () => {
+    const res = KB.selectEnemigoParaSlot({
+        slot: { tipo: 'sala', esTrono: false },
+        enemigos: ENEMIGOS,
+        rng: KB.createRng('sala')
+    });
+
+    assert.ok(res, 'la sala tiene enemigo');
+    assert.equal(res.categoria, 'Principal');
+    assert.equal(res.enemigo.categoria, 'Principal');
+});
+
+test('4c. slot de pasillo => devuelve un enemigo Secundario', () => {
+    const res = KB.selectEnemigoParaSlot({
+        slot: { tipo: 'pasillo', esTrono: false },
+        enemigos: ENEMIGOS,
+        rng: KB.createRng('pasillo')
+    });
+
+    assert.ok(res, 'el pasillo tiene enemigo');
+    assert.equal(res.categoria, 'Secundario');
+    assert.equal(res.enemigo.categoria, 'Secundario');
+});
+
+test('4d. no devuelve un enemigo ya usado', () => {
+    const usados = ['Principal Elementales'];
+
+    const res = KB.selectEnemigoParaSlot({
+        slot: { tipo: 'sala', esTrono: false },
+        enemigos: ENEMIGOS,
+        usados: usados,
+        rng: KB.createRng('sala')
+    });
+
+    assert.ok(res);
+    assert.notEqual(res.enemigo.nombre, 'Principal Elementales');
+    assert.equal(res.enemigo.categoria, 'Principal');
+
+    const pasillo = KB.selectEnemigoParaSlot({
+        slot: { tipo: 'pasillo' },
+        enemigos: ENEMIGOS,
+        usados: ['Secundario Slime'],
+        rng: KB.createRng('pasillo')
+    });
+    assert.ok(pasillo);
+    assert.notEqual(pasillo.enemigo.nombre, 'Secundario Slime');
+});
+
+test('4e. sin enemigos usables => null (no inventa enemigos)', () => {
+    const rotos = [
+        { nombre: 'Roto', categoria: 'Principal', dmgMin: 5, dmgMax: 9, defensa: 1 },
+        { nombre: 'Tambien Roto', categoria: 'Secundario', vida: 10, dmgMin: 2, defensa: 1 }
+    ];
+
+    const res = KB.selectEnemigoParaSlot({
+        slot: { tipo: 'sala', esTrono: false },
+        enemigos: rotos,
+        rng: KB.createRng('vacio')
+    });
+    assert.equal(res, null, 'no hay enemigo usable => null');
+
+    const sinLista = KB.selectEnemigoParaSlot({
+        slot: { tipo: 'sala', esTrono: false },
+        enemigos: [],
+        rng: KB.createRng('vacio')
+    });
+    assert.equal(sinLista, null);
+
+    const tronoSinJefe = KB.selectEnemigoParaSlot({
+        slot: { tipo: 'sala', esTrono: true },
+        enemigos: ENEMIGOS,
+        rng: KB.createRng('trono')
+    });
+    assert.equal(tronoSinJefe, null, 'el trono sin jefe de mision devuelve null');
+});
+
+/* -------------------------------------------------------------
+   5. esEnemigoUsable
+   ------------------------------------------------------------- */
+test('5. esEnemigoUsable false si falta vida/dmgMin/dmgMax/defensa', () => {
+    const completo = { nombre: 'Completo', vida: 10, dmgMin: 1, dmgMax: 2, defensa: 1 };
+    assert.equal(KB.esEnemigoUsable(completo), true);
+
+    assert.equal(KB.esEnemigoUsable(Object.assign({}, completo, { vida: undefined })), false);
+    assert.equal(KB.esEnemigoUsable(Object.assign({}, completo, { dmgMin: undefined })), false);
+    assert.equal(KB.esEnemigoUsable(Object.assign({}, completo, { dmgMax: null })), false);
+    assert.equal(KB.esEnemigoUsable(Object.assign({}, completo, { defensa: '' })), false);
+    assert.equal(KB.esEnemigoUsable({ nombre: 'Sin datos' }), false);
+    assert.equal(KB.esEnemigoUsable(null), false);
+});
+
+test('5b. enemigo incompleto queda fuera del sorteo', () => {
+    const enemigos = [
+        { nombre: 'Roto', categoria: 'Principal', dmgMin: 5, dmgMax: 9, defensa: 1 },
+        enemigo('Secundario Slime', 'Secundario', 20, 4, 6, 1)
+    ];
+
+    const res = KB.selectEnemigoParaSlot({
+        slot: { tipo: 'sala', esTrono: false },
+        enemigos: enemigos,
+        rng: KB.createRng('sorteo')
+    });
+
+    assert.ok(res);
+    assert.notEqual(res.enemigo.nombre, 'Roto', 'el enemigo sin datos no entra al azar');
+});
+
+/* -------------------------------------------------------------
+   6. spawnCopias
+   ------------------------------------------------------------- */
+test('6. spawnCopias: 2 copias de Elementales, cada una con vida 42', () => {
+    const copias = KB.spawnCopias({
+        nombre: 'Elementales',
+        cantidad: 2,
+        vida: 42,
+        dmgMin: 22,
+        dmgMax: 28,
+        defensa: 4
+    });
+
+    assert.equal(copias.length, 2, 'una entrada por copia');
+    for (const c of copias) {
+        assert.equal(c.vida, 42, 'la vida de la copia es la de la carta');
+        assert.equal(c.vidaMax, 42);
+        assert.equal(c.alive, true);
+        assert.equal(c.nombre, 'Elementales');
+        assert.equal(c.atqMin, 22);
+        assert.equal(c.atqMax, 28);
+        assert.equal(c.defensa, 4);
+    }
+    assert.notEqual(copias[0].uid, copias[1].uid, 'cada copia tiene su propio uid');
+    assert.equal(KB.quedanVivas(copias), 2);
+});
+
+/* -------------------------------------------------------------
+   7. aplicarDanoACopia
+   ------------------------------------------------------------- */
+test('7. aplicarDanoACopia: 12 de dano deja 30 de vida y el grupo sigue vivo', () => {
+    const copias = KB.spawnCopias({
+        nombre: 'Elementales',
+        cantidad: 2,
+        vida: 42,
+        dmgMin: 22,
+        dmgMax: 28,
+        defensa: 4
+    });
+
+    const res = KB.aplicarDanoACopia(copias, copias[0].uid, 12);
+
+    assert.ok(res.copia, 'la copia golpeada se devuelve');
+    assert.equal(res.copia.vida, 30);
+    assert.equal(res.copia.alive, true);
+    assert.equal(res.grupoVivo, true);
+    assert.equal(res.derrotada, false);
+    assert.equal(KB.quedanVivas(copias), 2, 'la otra copia sigue viva');
+});
+
+test('7b. al matar la ultima copia => derrotada:true', () => {
+    const copias = KB.spawnCopias({
+        nombre: 'Elementales',
+        cantidad: 2,
+        vida: 42,
+        dmgMin: 22,
+        dmgMax: 28,
+        defensa: 4
+    });
+
+    const primera = KB.aplicarDanoACopia(copias, copias[0].uid, 42);
+    assert.equal(primera.copia.vida, 0);
+    assert.equal(primera.copia.alive, false);
+    assert.equal(primera.grupoVivo, true, 'la segunda copia sigue viva');
+    assert.equal(primera.derrotada, false);
+    assert.equal(KB.quedanVivas(copias), 1);
+
+    const segunda = KB.aplicarDanoACopia(copias, copias[1].uid, 42);
+    assert.equal(segunda.copia.vida, 0);
+    assert.equal(segunda.copia.alive, false);
+    assert.equal(segunda.grupoVivo, false);
+    assert.equal(segunda.derrotada, true, 'al morir la ultima copia el grupo cae');
+    assert.equal(KB.quedanVivas(copias), 0);
+});
+
+test('7c. aplicarDanoACopia: la vida nunca queda negativa', () => {
+    const copias = KB.spawnCopias({
+        nombre: 'Elementales',
+        cantidad: 1,
+        vida: 42,
+        dmgMin: 22,
+        dmgMax: 28,
+        defensa: 4
+    });
+
+    const res = KB.aplicarDanoACopia(copias, copias[0].uid, 999);
+    assert.equal(res.copia.vida, 0);
+    assert.equal(res.copia.alive, false);
+    assert.equal(res.derrotada, true);
+});
+
+/* -------------------------------------------------------------
+   8. quickDamageOptions
+   ------------------------------------------------------------- */
+test('8. quickDamageOptions({dmgMin:22,dmgMax:28}) incluye -1, -22 y -28', () => {
+    const ops = KB.quickDamageOptions({ dmgMin: 22, dmgMax: 28 });
+    const etiquetas = ops.map(o => o.etiqueta);
+
+    assert.ok(etiquetas.includes('-1'), 'debe ofrecer el boton de uno en uno');
+    assert.ok(etiquetas.includes('-22'), 'debe ofrecer el minimo de la carta');
+    assert.ok(etiquetas.includes('-28'), 'debe ofrecer el maximo de la carta');
+
+    const porEtiqueta = {};
+    for (const o of ops) porEtiqueta[o.etiqueta] = o.cantidad;
+    assert.equal(porEtiqueta['-1'], 1);
+    assert.equal(porEtiqueta['-22'], 22);
+    assert.equal(porEtiqueta['-28'], 28);
+});
+
+/* -------------------------------------------------------------
+   9. escalarVida
+   ------------------------------------------------------------- */
+test('9. escalarVida(120, 2, true)=145 y escalarVida(120, 2, false)=120', () => {
+    assert.equal(KB.escalarVida(120, 2, true), 145);
+    assert.equal(KB.escalarVida(120, 2, false), 120);
+    assert.equal(KB.escalarVida(120, 1, true), 120, 'con 1 jugador no hay delta');
+    assert.equal(KB.escalarVida(120, 3, true), 170, 'con 3 jugadores el delta es 2x25');
+});
+
+/* -------------------------------------------------------------
+   10. pickBotin
+   ------------------------------------------------------------- */
+test('10. pickBotin: con 2 de 3 items usados devuelve el tercero', () => {
+    const catalogo = [
+        { nombre: 'Armero en Ruinas' },
+        { nombre: 'Cofre de Oro' },
+        { nombre: 'Pergamino Antiguo' }
+    ];
+    const usados = ['Armero en Ruinas', 'Cofre de Oro'];
+
+    const elegido = KB.pickBotin(catalogo, usados, KB.createRng('botin'));
+    assert.ok(elegido);
+    assert.equal(elegido.nombre, 'Pergamino Antiguo');
+
+    const segundo = KB.pickBotin(catalogo, usados.concat(['Pergamino Antiguo']), KB.createRng('botin'));
+    assert.equal(segundo, null, 'sin items libres no se inventa botin');
+});
+
+/* -------------------------------------------------------------
+   11. construirRotacionMercado
+   ------------------------------------------------------------- */
+test('11. construirRotacionMercado: 3-5 por categoria y determinista', () => {
+    const equipo = [];
+    const habilidades = [];
+    for (let i = 1; i <= 8; i++) {
+        equipo.push({ nombre: 'Equipo ' + i, puntosDespliegue: i });
+        habilidades.push({ nombre: 'Habilidad ' + i, puntosDespliegue: i });
+    }
+
+    const rot1 = KB.construirRotacionMercado({ equipo, habilidades, seed: 'mercado-1' });
+
+    assert.ok(rot1.equipo.length >= 3 && rot1.equipo.length <= 5,
+        'el mercado expone 3 a 5 cartas de equipo (obtuvo ' + rot1.equipo.length + ')');
+    assert.ok(rot1.habilidades.length >= 3 && rot1.habilidades.length <= 5,
+        'el mercado expone 3 a 5 habilidades (obtuvo ' + rot1.habilidades.length + ')');
+
+    const nombresEquipo = equipo.map(e => e.nombre);
+    for (const e of rot1.equipo) {
+        assert.ok(nombresEquipo.includes(e.nombre), 'el mercado no inventa cartas de equipo');
+    }
+    const nombresHabilidades = habilidades.map(h => h.nombre);
+    for (const h of rot1.habilidades) {
+        assert.ok(nombresHabilidades.includes(h.nombre), 'el mercado no inventa habilidades');
+    }
+
+    const rot2 = KB.construirRotacionMercado({ equipo, habilidades, seed: 'mercado-1' });
+    assert.deepEqual(rot1.equipo.map(e => e.nombre), rot2.equipo.map(e => e.nombre),
+        'misma semilla => misma rotacion de equipo');
+    assert.deepEqual(rot1.habilidades.map(h => h.nombre), rot2.habilidades.map(h => h.nombre),
+        'misma semilla => misma rotacion de habilidades');
+});
+
+/* -------------------------------------------------------------
+   11b. construirRotacionMercado con la forma REAL del catalogo
+   (las entidades usan 'name', no 'nombre')
+   ------------------------------------------------------------- */
+test('11b. construirRotacionMercado acepta entidades con name (forma del catalogo)', () => {
+    const equipo = [];
+    const habilidades = [];
+    for (let i = 1; i <= 11; i++) {
+        equipo.push({ type: 'Equipo', name: 'Equipo ' + i, oro: 25, puntosDespliegue: 1 });
+        habilidades.push({ type: 'Habilidad', name: 'Habilidad ' + i, oro: 10, puntosDespliegue: 1 });
+    }
+    const rot = KB.construirRotacionMercado({ equipo, habilidades, seed: 'catalogo-1' });
+    assert.ok(rot.equipo.length >= 3 && rot.equipo.length <= 5,
+        'con entidades del catalogo el mercado expone 3 a 5 de equipo (obtuvo ' + rot.equipo.length + ')');
+    assert.ok(rot.habilidades.length >= 3 && rot.habilidades.length <= 5,
+        'con entidades del catalogo el mercado expone 3 a 5 de habilidades (obtuvo ' + rot.habilidades.length + ')');
+    for (const e of rot.equipo) {
+        assert.ok(equipo.some(x => x.name === e.name), 'la rotacion usa cartas de equipo reales');
+    }
+});
+
+/* -------------------------------------------------------------
+   10b. pickBotin con la forma REAL del catalogo ('name')
+   ------------------------------------------------------------- */
+test('10b. pickBotin acepta entidades con name y no repite hallazgos', () => {
+    const catalogo = [
+        { type: 'Mobiliario', name: 'Armero en Ruinas', oro: 15, bonoDef: 5 },
+        { type: 'Mobiliario', name: 'Altar Oscuro', oro: 30, peligro: 1 }
+    ];
+    const elegido = KB.pickBotin(catalogo, [], KB.createRng('mob'));
+    assert.ok(elegido, 'devuelve un hallazgo');
+    assert.ok(catalogo.some(x => x.name === elegido.name), 'el hallazgo viene del catalogo');
+    const segundo = KB.pickBotin(catalogo, [elegido.name], KB.createRng('mob'));
+    assert.ok(segundo && segundo.name !== elegido.name, 'no repite el hallazgo ya usado');
+});
+
+/* -------------------------------------------------------------
+   4f. selectEnemigoParaSlot con la forma REAL del catalogo ('name')
+   ------------------------------------------------------------- */
+test('4f. el jefe de mision y los esbirros se eligen con entidades del catalogo', () => {
+    const enemigos = [
+        { name: 'Cthulhu', category: 'Jefe', vida: 120, dmgMin: 25, dmgMax: 35, defensa: 4 },
+        { name: 'Elementales', category: 'Principal', vida: 42, dmgMin: 22, dmgMax: 28, defensa: 4 },
+        { name: 'Medusa', category: 'Secundario', vida: 24, dmgMin: 12, dmgMax: 15, defensa: 0 },
+        { name: 'Impostor', category: 'Secundario', vida: 18, dmgMin: 10, dmgMax: 12, defensa: 0 }
+    ];
+    const trono = KB.selectEnemigoParaSlot({
+        slot: { tipo: 'sala', esTrono: true },
+        enemigos: enemigos,
+        rng: KB.createRng('trono'),
+        usados: [],
+        jefeMision: 'Cthulhu'
+    });
+    assert.ok(trono, 'el slot del trono siempre trae enemigo');
+    assert.equal(trono.enemigo.name, 'Cthulhu', 'el slot del trono trae al jefe de la mision');
+
+    const sala = KB.selectEnemigoParaSlot({
+        slot: { tipo: 'sala', esTrono: false },
+        enemigos: enemigos,
+        rng: KB.createRng('sala'),
+        usados: [],
+        jefeMision: 'Cthulhu'
+    });
+    assert.equal(sala.enemigo.category, 'Principal',
+        'una sala comun NO trae al jefe de la mision (queda para la sala del trono)');
+
+    // Pasillo: nunca un jefe, aunque se agoten los esbirros.
+    const pasillo = KB.selectEnemigoParaSlot({
+        slot: { tipo: 'pasillo' },
+        enemigos: enemigos,
+        rng: KB.createRng('pasillo'),
+        usados: ['Medusa', 'Impostor', 'Elementales', 'Cthulhu'],
+        jefeMision: 'Cthulhu'
+    });
+    assert.ok(pasillo === null || pasillo.enemigo.category !== 'Jefe',
+        'un pasillo nunca recibe a un jefe');
+});
+
+/* -------------------------------------------------------------
+   12. presupuestoDespliegue
+   ------------------------------------------------------------- */
+test('12. presupuestoDespliegue: 2=>50, 3=>50, 4=>40, 5=>40, 6=>20', () => {
+    assert.equal(KB.presupuestoDespliegue(2), 50);
+    assert.equal(KB.presupuestoDespliegue(3), 50);
+    assert.equal(KB.presupuestoDespliegue(4), 40);
+    assert.equal(KB.presupuestoDespliegue(5), 40);
+    assert.equal(KB.presupuestoDespliegue(6), 20);
+});
+
+/* -------------------------------------------------------------
+   13. nivelPeligro
+   ------------------------------------------------------------- */
+test('13. nivelPeligro: 0=>Baja, 3=>Media, 6=>Alta, 9=>Critica', () => {
+    assert.equal(KB.nivelPeligro(0), 'Baja');
+    assert.equal(KB.nivelPeligro(3), 'Media');
+    assert.equal(KB.nivelPeligro(6), 'Alta');
+    assert.equal(KB.nivelPeligro(9), 'Crítica');
+});
+
+/* -------------------------------------------------------------
+   14. normalizeCardsCatalog: enemigos incompletos
+   ------------------------------------------------------------- */
+test('14. normalizeCardsCatalog: enemigo sin vida => incompleto + issue de error', () => {
+    const catalog = KBCatalogo.normalizeCardsCatalog({
+        meta: { fuente: 'test' },
+        enemigos: [
+            { nombre: 'Roto', categoria: 'Principal', dmgMin: 5, dmgMax: 9, defensa: 1 },
+            { nombre: 'Completo', categoria: 'Secundario', vida: 20, dmgMin: 3, dmgMax: 6, defensa: 1 }
+        ]
+    });
+
+    assert.equal(catalog.enemigos.length, 2);
+
+    const roto = catalog.enemigos.find(e => e.name === 'Roto');
+    assert.ok(roto, 'el enemigo incompleto sigue en el catalogo, marcado');
+    assert.equal(roto.incompleto, true, 'el enemigo sin datos de combate queda incompleto');
+    assert.ok(roto.stats.indexOf('?') >= 0, 'el stats del incompleto muestra el dato faltante');
+
+    const completo = catalog.enemigos.find(e => e.name === 'Completo');
+    assert.ok(completo, 'el enemigo completo esta en el catalogo');
+    assert.equal(completo.incompleto, false, 'el enemigo completo NO queda incompleto');
+    assert.ok(completo.stats.indexOf('?') < 0, 'el stats del completo no inventa ni marca faltantes');
+
+    const issuesEnemigo = catalog.issues.filter(i => i.nivel === 'error' && i.tipo === 'enemigo');
+    assert.equal(issuesEnemigo.length, 1, 'un issue por enemigo incompleto');
+    assert.equal(issuesEnemigo[0].nombre, 'Roto');
+
+    const issuesCompleto = catalog.issues.filter(i => i.nombre === 'Completo');
+    assert.equal(issuesCompleto.length, 0, 'el enemigo completo no genera issue');
+});
+
+/* -------------------------------------------------------------
+   15. normalizeCardsCatalog: JSON invalido
+   ------------------------------------------------------------- */
+test('15. normalizeCardsCatalog(null) => issues de error y listas vacias', () => {
+    const catalog = KBCatalogo.normalizeCardsCatalog(null);
+
+    assert.ok(Array.isArray(catalog.issues));
+    assert.ok(catalog.issues.length >= 1, 'deja constancia del error');
+    assert.equal(catalog.issues[0].nivel, 'error');
+    assert.equal(catalog.issues[0].tipo, 'catalogo');
+
+    assert.deepEqual(catalog.enemigos, []);
+    assert.deepEqual(catalog.equipo, []);
+    assert.deepEqual(catalog.habilidades, []);
+    assert.deepEqual(catalog.mobiliario, []);
+    assert.deepEqual(catalog.misiones, []);
+    assert.deepEqual(catalog.eventos, []);
+});
+
+/* -------------------------------------------------------------
+   16. aplicarCatalogo
+   ------------------------------------------------------------- */
+test('16. aplicarCatalogo reemplaza customEntities y preserva editadoManualmente', () => {
+    const catalog = KBCatalogo.normalizeCardsCatalog({
+        enemigos: [
+            { nombre: 'Cthulhu', categoria: 'Jefe', vida: 120, dmgMin: 25, dmgMax: 35, defensa: 4 },
+            { nombre: 'Elementales', categoria: 'Principal', vida: 42, dmgMin: 22, dmgMax: 28, defensa: 4 }
+        ]
+    });
+
+    const manual = {
+        type: 'Enemigo',
+        name: 'Elementales',
+        cost: 99,
+        stats: 'editado a mano',
+        editadoManualmente: true
+    };
+
+    const state = {
+        customEntities: [
+            manual,
+            { type: 'Enemigo', name: 'Enemigo Del Partido', cost: 3 }
+        ]
+    };
+
+    KBCatalogo.aplicarCatalogo(state, catalog);
+
+    assert.equal(state.cardsCatalog, catalog, 'el catalogo queda adjunto al estado');
+    assert.equal(state.customEntities.length, 2, 'customEntities queda con los enemigos del catalogo');
+
+    const elementales = state.customEntities.find(e => e.name === 'Elementales');
+    assert.ok(elementales);
+    assert.equal(elementales.editadoManualmente, true, 'la edicion manual se preserva');
+    assert.equal(elementales.cost, 99, 'la edicion manual conserva sus valores');
+    assert.equal(elementales.stats, 'editado a mano');
+
+    const cthulhu = state.customEntities.find(e => e.name === 'Cthulhu');
+    assert.ok(cthulhu, 'el enemigo del catalogo entra al estado');
+    assert.equal(cthulhu.editadoManualmente, undefined);
+
+    const viejo = state.customEntities.find(e => e.name === 'Enemigo Del Partido');
+    assert.equal(viejo, undefined, 'las entidades que no estan en el catalogo se reemplazan');
+});
+
+/* -------------------------------------------------------------
+   17. Orden de carga de los modulos (scripts clasicos en la app)
+   ------------------------------------------------------------- */
+test('17. catalogo cargado antes que algoritmo no pierde la validacion', () => {
+    const repoRoot = fileURLToPath(new URL('..', import.meta.url));
+    const catalogoPath = path.join(repoRoot, 'js', 'catalogo.js');
+    const algoritmoPath = path.join(repoRoot, 'js', 'algoritmo.js');
+
+    // Proceso NUEVO: simula el orden de los <script> del navegador.
+    const script = `
+        const C = require(${JSON.stringify(catalogoPath)});
+        require(${JSON.stringify(algoritmoPath)});
+        const cat = C.normalizeCardsCatalog({
+            enemigos: [{ nombre: 'Roto', categoria: 'Principal', dmgMin: 5, dmgMax: 9, defensa: 1 }]
+        });
+        console.log(JSON.stringify({
+            incompleto: cat.enemigos[0].incompleto,
+            issues: cat.issues.length
+        }));
+    `;
+
+    const salida = execFileSync(process.execPath, ['-e', script], { encoding: 'utf8' });
+    const res = JSON.parse(salida.trim());
+
+    assert.equal(res.incompleto, true, 'el enemigo sin datos de combate se marca incompleto');
+    assert.equal(res.issues, 1, 'se reporta el issue de error');
+});
+
+/* -------------------------------------------------------------
+   Run
+   ------------------------------------------------------------- */
+run();
