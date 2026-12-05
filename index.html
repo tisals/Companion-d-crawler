@@ -2224,7 +2224,7 @@
             const info = document.getElementById('app-version-info');
             if (info) info.textContent = 'Buscando actualizaciones…';
             if (!('serviceWorker' in navigator)) {
-                if (info) info.textContent = 'v' + APP_VERSION + ' · sin Service Worker: recargá la página.';
+                if (info) info.textContent = 'v' + APP_VERSION + ' · sin Service Worker: recargá la página (hace falta https o localhost).';
                 return;
             }
             navigator.serviceWorker.getRegistration().then(function (reg) {
@@ -2232,17 +2232,36 @@
                     if (info) info.textContent = 'v' + APP_VERSION + ' · SW sin registrar: recargá la página y se registra.';
                     return null;
                 }
+                // Si ya había una versión nueva esperando, se aplica directo.
+                if (reg.waiting) {
+                    aplicarVersionNueva(info);
+                    return null;
+                }
                 return reg.update().then(function () {
-                    return reg;
+                    const nuevo = reg.installing || reg.waiting;
+                    if (nuevo && nuevo.state !== 'activated') {
+                        // Hay una versión nueva instalándose: se recarga cuando termina.
+                        nuevo.addEventListener('statechange', function () {
+                            if (nuevo.state === 'installed' || nuevo.state === 'activated') {
+                                aplicarVersionNueva(info);
+                            }
+                        });
+                        if (info) info.textContent = 'Descargando versión nueva…';
+                        return 'descargando';
+                    }
+                    // No había nada nuevo: NO se recarga, para no cortar una partida.
+                    if (info) info.textContent = 'v' + APP_VERSION + ' · ya estás en la última versión';
+                    return 'al-dia';
                 });
-            }).then(function (reg) {
-                if (!reg) return;
-                if (info) info.textContent = '✓ Versión descargada. Recargando…';
-                // El SW nuevo toma el control en el próximo arranque: recargamos.
-                setTimeout(function () { location.reload(); }, 600);
             }).catch(function (e) {
                 if (info) info.textContent = 'No se pudo actualizar: ' + (e && e.message ? e.message : e);
             });
+        }
+
+        function aplicarVersionNueva(info) {
+            if (info) info.textContent = '✓ Versión nueva descargada. Recargando…';
+            // El SW hace skipWaiting + clients.claim: al recargar ya manda la versión nueva.
+            setTimeout(function () { location.reload(); }, 500);
         }
 
         // --- CATÁLOGO DE CARTAS (Excel -> cards_metadata.json) ---
