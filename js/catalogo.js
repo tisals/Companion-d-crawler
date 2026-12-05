@@ -39,8 +39,17 @@
         return isNaN(n) ? ((porDefecto === undefined) ? null : porDefecto) : n;
     }
 
-    function stringStats(vida, atqMin, atqMax, defensa) {
-        const v = (vida === null || vida === undefined) ? '?' : vida;
+    function stringStats(vida, atqMin, atqMax, defensa, cantidad) {
+        const f = kb().describirVida;
+        let v;
+        if (vida === null || vida === undefined) {
+            v = '?';
+        } else if (typeof f === 'function') {
+            v = f(vida, cantidad);
+        } else {
+            const n = Math.max(1, Number(cantidad) || 1);
+            v = (n === 1) ? String(vida) : (vida + ' c/u × ' + n + ' = ' + Math.round(vida * n));
+        }
         const a = (atqMin === null || atqMax === null)
             ? '?'
             : (atqMin === atqMax ? String(atqMin) : atqMin + '-' + atqMax);
@@ -48,10 +57,19 @@
         return 'Vida: ' + v + ' | Atq: ' + a + ' | Def: ' + d;
     }
 
+    function vidaTotal(vida, cantidad) {
+        const f = kb().vidaTotalPorMiniaturas;
+        if (typeof f === 'function') return f(vida, cantidad);
+        const v = Number(vida);
+        if (!isFinite(v) || v <= 0) return 0;
+        return Math.round(v * Math.max(1, Number(cantidad) || 1));
+    }
+
     // Enemigo del JSON -> entidad de la app (stats + campos numericos).
     function enemigoAEntidad(e, issues) {
         const nombre = texto(e.nombre);
         const vida = numero(e.vida);
+        const cantidad = Math.max(1, numero(e.cantidad, 1));
         const dmgMin = numero(e.dmgMin);
         const dmgMax = numero(e.dmgMax);
         const defensa = numero(e.defensa);
@@ -59,12 +77,12 @@
             type: 'Enemigo',
             name: nombre,
             cost: numero(e.puntosDespliegue, 0),
-            stats: stringStats(vida, dmgMin, dmgMax, defensa),
+            stats: stringStats(vida, dmgMin, dmgMax, defensa, cantidad),
             img: texto(e.imagen),
             locked: false,
             // Campos extendidos del Excel (los que ya existian).
             category: texto(e.categoria),
-            copies: numero(e.cantidad, 1),
+            copies: cantidad,
             energy: numero(e.energia),
             move: numero(e.mueve),
             attack: numero(e.ataque),
@@ -77,7 +95,10 @@
             defRating: numero(e.califDefensa),
             effect: texto(e.efecto),
             // Campos numericos nuevos: la app deja de parsear 'stats'.
+            // 'vida' es la de CADA miniatura ("Vida (C/U)" del Excel);
+            // 'vidaTotal' es vida x cantidad.
             vida: vida,
+            vidaTotal: vidaTotal(vida, cantidad),
             defensa: defensa,
             puntosDespliegue: numero(e.puntosDespliegue, 0),
             // Se completa con el catalogado (ver normalizeCardsCatalog).
@@ -155,12 +176,15 @@
 
     function heroeAEntidad(h) {
         const nombre = texto(h.nombre);
+        const vida = numero(h.vida);
+        const cantidad = Math.max(1, numero(h.cantidad, 1));
         return {
             type: 'Héroe',
             name: nombre,
             categoria: texto(h.categoria),
-            cantidad: numero(h.cantidad, 1),
-            vida: numero(h.vida),
+            cantidad: cantidad,
+            vida: vida,
+            vidaTotal: vidaTotal(vida, cantidad),
             ataque: numero(h.ataque),
             dmgMin: numero(h.dmgMin),
             dmgMax: numero(h.dmgMax),

@@ -229,6 +229,30 @@ En la app:
 
 ---
 
+### S14 — La vida es por miniatura (columna "Vida (C/U)" del Excel)
+
+> "la vida de heroes y monstruos es por miniatura, puedes ver que astro tiene 3 osea 18 x 3 y asi para todos minstruos y heroes"
+
+**Regla:** la columna `Vida (C/U)` del Excel es la vida de **una** miniatura; `Cantidad` es
+cuántas miniaturas trae la carta. La vida total de la entidad es el producto, y el combate se
+juega por miniatura: cada copia se derrota de a una.
+
+**Qué se hizo**
+1. `js/algoritmo.js`: `vidaTotalPorMiniaturas(vida, cantidad)` y `describirVida(vida, cantidad)`
+   (`'18 c/u × 3 = 54'`; con una sola miniatura muestra sólo el número; sin vida devuelve `?`).
+2. `js/catalogo.js`: enemigos y héroes exponen `vida` (por miniatura), `cantidad` y `vidaTotal`;
+   el texto de `stats` describe la vida con el multiplicador.
+3. `index.html`: `statsDeHeroe` toma `vida`/`cantidad` del catálogo (antes parseaba un string
+   hardcodeado) y devuelve `vidaPorMiniatura`, `miniaturas`, `vida` total y `vidaTexto`. La
+   columna de héroes, el selector competitivo y el panel de equipamiento muestran ese texto.
+4. `LOCKED_HEROES` lleva `vida` y `minis` como respaldo si el catálogo no cargó: Robotex 70,
+   Astro 18×3, Bicis 30×2, Gemelos 31×2, Nucis 19×3, Huggy 31×2.
+
+**Aceptación:** `node tools/test-algoritmo.mjs` (34/34) y las fichas muestran
+`Vida 18 c/u × 3 = 54` en Astro y `Vida 24 c/u × 3 = 72` en Neofitos.
+
+---
+
 ## Tasks
 
 | ID | Specs | Route | Tareas | Riesgo | Estado |
@@ -243,6 +267,7 @@ En la app:
 | T8 | S11 | inline | Competitivo: mapa completo + base por jugador + presupuesto por jugador (50/50/40/40/20) | 1 (nuevo estado de partida) | hecho |
 | T9 | S9 (UI) | inline | Selector de jefe de misión al inicio de campaña + progreso en Bitácora | 3 (misión es contenido compartido) | hecho |
 | T10 | S1-S13 | inline | `agents.md` (arquitectura del pipeline y de los archivos nuevos), `PRUEBAS.md` (protocolo de prueba nuevo), `DEPLOY.md` (sync + bump de SW), `odd/tasks/…` (cierre) | none | hecho |
+| T11 | S14 | inline | Vida por miniatura: funciones puras en el núcleo, catálogo con `vidaTotal`, ficha de héroe y enemigo con `c/u × N`; tests 18–18e | none (aditivo: campos nuevos, sin romper el contrato de stats) | hecho |
 
 **Orden:** T1 → T2 → (T3, T4) → T5 → T9 → T6 → T7 → T8 → T10.
 **Por qué:** T1 fija la fuente de verdad (todo lo demás lee del catálogo); T2 da funcs puras testeables; T3/T4 son las correcciones de percepción que más ruido generan; T5/T9 dependen de T1/T2; T6 depende de las stats de héroe de T4; T7 y T8 son independientes entre sí y pueden ir en cualquier momento.
@@ -568,3 +593,30 @@ en ejecución, no sobre el código):
   costo en puntos. Antes, con 3 jugadores, todos los héroes salían como `P1`,`P2`,`P3`,`P4` por
   orden de lista aunque P1 tuviera dos héroes. Verificado: Robotex `P1 · 12 pts`, Gemelos `P1 ·
   12 pts`, Astro `P2 · 12 pts`, Bicis `P3 · 12 pts`.
+
+### L12 — La vida es por miniatura (2026-12-05)
+
+El DM aclaró de dónde sale la vida: la columna `Vida (C/U)` del Excel es **por miniatura** y
+`Cantidad` es cuántas miniaturas trae la carta. Astro trae `18 × 3 = 54`; los 75 que mostraba la
+app eran un valor hardcodeado viejo, no el del Excel.
+
+| Héroe | Antes (app) | Ahora (Excel) |
+|-------|-------------|---------------|
+| Robotex | 70 | 70 (1 miniatura) |
+| Astro Guerrero | 75 | **18 c/u × 3 = 54** |
+| Bicis Explorador | 65 | 30 c/u × 2 = 60 |
+| Gemelos Tácticos | 80 | 31 c/u × 2 = 62 |
+| Nucis Místico | 65 | 19 c/u × 3 = 57 |
+| Huggy Guardián | 80 | 31 c/u × 2 = 62 |
+
+Los enemigos ya spawneaban una copia por miniatura con la vida de la carta; ahora el texto de su
+ficha también lo dice (`Neofitos: Vida 24 c/u × 3 = 72`, `Elementales: 42 c/u × 2 = 84`).
+
+**Evidencia:** tests 18, 18b, 18c, 18d, 18e en `tools/test-algoritmo.mjs` → **34/34 OK**;
+`node --check` de los 2 scripts inline OK; en la app: Astro `Vida 18 c/u × 3 = 54 | Atq 17-22 ·
+3 miniaturas`, Neofitos `Vida 24 c/u × 3 = 72`, 0 errores de consola.
+
+**Pendiente de decisión del DM (no se tocó):** el Excel también tiene `Daño min`/`Daño max` y
+`Defensa` distintos de los que muestra la app (ej. Astro: Excel `6-14`/`Def 2` vs app `17-22`/
+`Def 1`; Gemelos: Excel `9-11`/`Def 3` vs app `18-24`/`Def 2`). Se dejaron los valores actuales
+porque el DM sólo pidió la vida; cambiarlos altera el balance y necesita su confirmación.

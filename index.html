@@ -1111,13 +1111,17 @@
 
     <script>
         // --- 1. HÉROES FIJOS (NO EDITABLES) Y BESTIARIO INICIAL ---
+        // Vida por miniatura (columna "Vida (C/U)" del Excel) y cantidad de miniaturas.
+        // La vida total del héroe es el producto: Astro 18 x 3 = 54.
+        // 'stats' queda como respaldo si el catálogo no cargó; la app usa
+        // statsDeHeroe(), que prefiere los números del Excel.
         const LOCKED_HEROES = [
-            { type: 'Héroe', name: 'Robotex', cost: 11, stats: 'Vida: 70 | Atq: 16-21 | Def: 1', img: './imagenes/Cartas/Hero-Robotex.webp', locked: true },
-            { type: 'Héroe', name: 'Astro Guerrero', cost: 11, stats: 'Vida: 75 | Atq: 17-22 | Def: 1', img: './imagenes/Cartas/Hero-astropng.webp', locked: true },
-            { type: 'Héroe', name: 'Bicis Explorador', cost: 10, stats: 'Vida: 65 | Atq: 15-20 | Def: 1', img: './imagenes/Cartas/Hero-Bicis.webp', locked: true },
-            { type: 'Héroe', name: 'Gemelos Tácticos', cost: 12, stats: 'Vida: 80 | Atq: 18-24 | Def: 2', img: './imagenes/Cartas/Hero-Gemelos.webp', locked: true },
-            { type: 'Héroe', name: 'Nucis Místico', cost: 10, stats: 'Vida: 65 | Atq: 15-20 | Def: 1', img: './imagenes/Cartas/Hero-nucis.webp', locked: true },
-            { type: 'Héroe', name: 'Huggy Guardián', cost: 12, stats: 'Vida: 80 | Atq: 18-24 | Def: 2', img: './imagenes/Cartas/Hero-huggy-kissy.webp', locked: true }
+            { type: 'Héroe', name: 'Robotex', cost: 11, vida: 70, minis: 1, stats: 'Vida: 70 | Atq: 16-21 | Def: 1', img: './imagenes/Cartas/Hero-Robotex.webp', locked: true },
+            { type: 'Héroe', name: 'Astro Guerrero', cost: 11, vida: 18, minis: 3, stats: 'Vida: 18 c/u × 3 = 54 | Atq: 17-22 | Def: 1', img: './imagenes/Cartas/Hero-astropng.webp', locked: true },
+            { type: 'Héroe', name: 'Bicis Explorador', cost: 10, vida: 30, minis: 2, stats: 'Vida: 30 c/u × 2 = 60 | Atq: 15-20 | Def: 1', img: './imagenes/Cartas/Hero-Bicis.webp', locked: true },
+            { type: 'Héroe', name: 'Gemelos Tácticos', cost: 12, vida: 31, minis: 2, stats: 'Vida: 31 c/u × 2 = 62 | Atq: 18-24 | Def: 2', img: './imagenes/Cartas/Hero-Gemelos.webp', locked: true },
+            { type: 'Héroe', name: 'Nucis Místico', cost: 10, vida: 19, minis: 3, stats: 'Vida: 19 c/u × 3 = 57 | Atq: 15-20 | Def: 1', img: './imagenes/Cartas/Hero-nucis.webp', locked: true },
+            { type: 'Héroe', name: 'Huggy Guardián', cost: 12, vida: 31, minis: 2, stats: 'Vida: 31 c/u × 2 = 62 | Atq: 18-24 | Def: 2', img: './imagenes/Cartas/Hero-huggy-kissy.webp', locked: true }
         ];
 
         // Enemigos y Mascotas — datos sincronizados con el Excel "listado de cartas2.xlsx" (hoja Cartas, 12/11/2026).
@@ -2560,7 +2564,7 @@
                                 <img src="${h.img}" class="w-8 h-10 object-contain bg-black rounded border border-indigo-900/60 shrink-0">
                                 <div class="min-w-0">
                                     <div class="text-white text-xs font-bold truncate">${h.name}${enEsta ? ' ✓' : ''}${taken ? ' · P' + (enOtro[idx] + 1) : ''}</div>
-                                    <div class="text-[9px] text-slate-400">${costo} pts · ${h.stats}</div>
+                                    <div class="text-[9px] text-slate-400 truncate">${costo} pts · ${statsTextoDeHeroe(idx)}</div>
                                 </div>
                             </button>`;
                         }).join('')}
@@ -2798,7 +2802,7 @@
                                 <span class="font-bold text-white text-xs truncate">${h.name}</span>
                                 <span class="text-[9px] text-indigo-400 font-bold">${etiqueta}</span>
                             </div>
-                            <div class="text-[10px] text-[#9a9690] truncate">${h.stats}</div>
+                            <div class="text-[10px] text-[#9a9690] truncate">Vida ${st.vidaTexto} | Atq ${st.atq}${st.miniaturas > 1 ? ' · ' + st.miniaturas + ' miniaturas' : ''}</div>
                             <div class="text-[9px] text-emerald-300/90 truncate">Def ${st.def}${extras.length ? ' · ' + extras.join(' · ') : ''}${puntos}</div>
                         </div>
                     </div>
@@ -5176,6 +5180,8 @@
         }
 
         // Estadísticas efectivas del héroe: carta + equipo equipado + mobiliario (S3, S5, S7).
+        // La vida sale del catálogo del Excel: 'vida' es la de CADA miniatura
+        // ("Vida (C/U)") y 'cantidad' son las miniaturas. La vida total es el producto.
         function statsDeHeroe(heroIndex) {
             const hero = LOCKED_HEROES[heroIndex];
             if (!hero) return null;
@@ -5184,7 +5190,14 @@
             const vidaMatch = (hero.stats || '').match(/Vida:\s*(\d+)/i);
             let def = defMatch ? parseInt(defMatch[1]) : 0;
             const atq = atqMatch ? atqMatch[1] : '0';
-            const vida = vidaMatch ? parseInt(vidaMatch[1]) : 0;
+            let vidaPorMiniatura = vidaMatch ? parseInt(vidaMatch[1]) : 0;
+            let miniaturas = Math.max(1, Number(hero.minis) || 1);
+            const cat = heroeCatalogo(hero.name);
+            if (cat && cat.vida != null) {
+                vidaPorMiniatura = Number(cat.vida);
+                miniaturas = Math.max(1, Number(cat.cantidad) || 1);
+            }
+            const vida = KB.vidaTotalPorMiniaturas(vidaPorMiniatura, miniaturas);
             let bonoDef = 0;
             let bonoAtq = 0;
             const eq = (appState.equipamiento && appState.equipamiento[heroIndex]) || { equipo: [], habilidades: [] };
@@ -5196,7 +5209,23 @@
             });
             def += bonoDef + (appState.bonusDefensa || 0);
             bonoAtq += (appState.bonusAtaque || 0);
-            return { def: def, atq: atq, vida: vida, bonoDef: bonoDef, bonoAtq: bonoAtq };
+            return {
+                def: def,
+                atq: atq,
+                vida: vida,
+                vidaPorMiniatura: vidaPorMiniatura,
+                miniaturas: miniaturas,
+                vidaTexto: KB.describirVida(vidaPorMiniatura, miniaturas),
+                bonoDef: bonoDef,
+                bonoAtq: bonoAtq
+            };
+        }
+
+        // Texto compacto de la ficha del héroe con la vida por miniatura.
+        function statsTextoDeHeroe(heroIndex) {
+            const st = statsDeHeroe(heroIndex);
+            if (!st) return '';
+            return 'Vida: ' + st.vidaTexto + ' | Atq: ' + st.atq + ' | Def: ' + st.def;
         }
 
         function escaparJs(texto) {
@@ -5288,7 +5317,7 @@
                     <div class="p-2 rounded bg-[#121216] border border-indigo-900/50">
                         <div class="flex items-center justify-between gap-2">
                             <span class="text-[11px] font-bold text-indigo-300">${hero.name}</span>
-                            <span class="text-[9px] text-[#9a9690]">Def ${st.def} · Atq ${st.atq}${st.bonoAtq ? ' (+' + st.bonoAtq + ')' : ''} · Vida ${st.vida}</span>
+                            <span class="text-[9px] text-[#9a9690]">Def ${st.def} · Atq ${st.atq}${st.bonoAtq ? ' (+' + st.bonoAtq + ')' : ''} · Vida ${st.vidaTexto}</span>
                         </div>
                         <div class="text-[9px] text-[#9a9690] mt-1">Equipo (${(eq.equipo || []).length}/${slots.equipo}): ${(eq.equipo || []).join(', ') || '—'} · Habilidades (${(eq.habilidades || []).length}/${slots.habilidades}): ${(eq.habilidades || []).join(', ') || '—'}</div>
                         <div class="text-[9px] text-[#7d7973] mt-0.5">Despliegue: ${costoDeHeroe(hIdx)} pts${presupuesto}</div>

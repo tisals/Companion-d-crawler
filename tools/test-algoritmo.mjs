@@ -721,6 +721,53 @@ test('17. catalogo cargado antes que algoritmo no pierde la validacion', () => {
 });
 
 /* -------------------------------------------------------------
+   18. Vida por miniatura (columna "Vida (C/U)" del Excel)
+   ------------------------------------------------------------- */
+test('18. vidaTotalPorMiniaturas: 18 x 3 miniaturas => 54', () => {
+    assert.equal(KB.vidaTotalPorMiniaturas(18, 3), 54);
+    assert.equal(KB.vidaTotalPorMiniaturas(70, 1), 70);
+    assert.equal(KB.vidaTotalPorMiniaturas(24, 3), 72);
+});
+
+test('18b. vidaTotalPorMiniaturas: sin miniatura valida cuenta como 1', () => {
+    assert.equal(KB.vidaTotalPorMiniaturas(31, 0), 31);
+    assert.equal(KB.vidaTotalPorMiniaturas(31, null), 31);
+    assert.equal(KB.vidaTotalPorMiniaturas(31, 'x'), 31);
+    assert.equal(KB.vidaTotalPorMiniaturas(0, 3), 0, 'vida 0 no se inventa');
+    assert.equal(KB.vidaTotalPorMiniaturas(null, 3), 0, 'vida desconocida no se inventa');
+});
+
+test('18c. describirVida: muestra c/u y total solo cuando hay varias miniaturas', () => {
+    assert.equal(KB.describirVida(18, 3), '18 c/u × 3 = 54');
+    assert.equal(KB.describirVida(70, 1), '70');
+    assert.equal(KB.describirVida(null, 3), '?');
+});
+
+test('18d. catalogo: la vida del enemigo es por miniatura y el total respeta la cantidad', () => {
+    const cat = KBCatalogo.normalizeCardsCatalog({
+        enemigos: [{
+            nombre: 'Neofitos', categoria: 'Principal',
+            vida: 24, cantidad: 3, dmgMin: 20, dmgMax: 26, defensa: 0
+        }]
+    });
+    const e = cat.enemigos[0];
+    assert.equal(e.vida, 24, 'la vida de la carta es la de cada miniatura');
+    assert.equal(e.copies, 3, 'la cantidad de miniaturas se conserva');
+    assert.equal(e.vidaTotal, 72, 'la vida total es 24 x 3');
+    assert.match(e.stats, /24 c\/u × 3 = 72/);
+});
+
+test('18e. catalogo: Astro Guerrero (18 x 3) reporta 54 de vida total', () => {
+    const cat = KBCatalogo.normalizeCardsCatalog({
+        heroes: [{ nombre: 'Astro', vida: 18, cantidad: 3, ataque: 20, dmgMin: 17, dmgMax: 22, defensa: 1 }]
+    });
+    const h = cat.heroes[0];
+    assert.equal(h.vida, 18);
+    assert.equal(h.cantidad, 3);
+    assert.equal(h.vidaTotal, 54);
+});
+
+/* -------------------------------------------------------------
    Run
    ------------------------------------------------------------- */
 run();

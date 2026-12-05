@@ -331,6 +331,29 @@
     }
 
     /* ---------------------------------------------------------
+       5b. Vida por miniatura (columna "Vida (C/U)" del Excel)
+       Cada carta del Excel trae la vida de UNA miniatura y la
+       cantidad de miniaturas que la componen. La vida total de la
+       entidad es el producto; el combate se juega por miniatura.
+       --------------------------------------------------------- */
+    function vidaTotalPorMiniaturas(vidaPorMiniatura, cantidad) {
+        const v = Number(vidaPorMiniatura);
+        if (!isFinite(v) || v <= 0) return 0;
+        const n = Math.max(1, Number(cantidad) || 1);
+        return Math.round(v * n);
+    }
+
+    // Texto de vida de una carta: sin cantidad muestra el numero solo;
+    // con varias miniaturas muestra "18 c/u × 3 = 54".
+    function describirVida(vidaPorMiniatura, cantidad) {
+        const v = Number(vidaPorMiniatura);
+        if (!isFinite(v) || v <= 0) return '?';
+        const n = Math.max(1, Number(cantidad) || 1);
+        if (n === 1) return String(v);
+        return v + ' c/u × ' + n + ' = ' + Math.round(v * n);
+    }
+
+    /* ---------------------------------------------------------
        6. Botin sin repeticion (S7)
        El mismo hallazgo no se repite dentro de la misma partida.
        --------------------------------------------------------- */
@@ -444,6 +467,8 @@
         // Combate
         quickDamageOptions: quickDamageOptions,
         escalarVida: escalarVida,
+        vidaTotalPorMiniaturas: vidaTotalPorMiniaturas,
+        describirVida: describirVida,
         // Botin
         pickBotin: pickBotin,
         // Mercado
