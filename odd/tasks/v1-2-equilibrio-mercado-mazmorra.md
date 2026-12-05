@@ -457,3 +457,32 @@ publicar es decisión del DM.
   desde acá. Hay que copiar a mano la columna "Costo Oro" y la hoja "Mobiliario" desde
   `D:\desarrollo\kikin-battles\listado de cartas2.xlsx` al Excel de OneDrive (abriéndolo con Excel
   y "Guardar como" sobre el maestro).
+
+### L9 — Cierre final (2026-12-05)
+
+- **Catálogo final verificado en la app** (0 errores de consola):
+  `meta.fuente = "listado de cartas2.xlsx"`, `meta.hojas = ["Cartas", "otras", "Mobiliario"]`,
+  `meta.mobiliarioOrigen = "hoja 'Mobiliario' del Excel"`, y los **19 precios** tomados de la
+  columna "Costo Oro" (Escudo de Madera 15, Lanza Cohetes 60, Cañón Láser 70, Espada 25,
+  Runas enanas 20, Correr 20, Berserker 40, Conocimiento de Batalla 45…).
+- **Tests permanentes del pipeline**: `tools/test-sync-cartas.py` (R1-R7) cubre lo que el Excel
+  puede romper en silencio:
+  - R1 la ruta explícita (argumento / `KIKIN_EXCEL`) es **inamovible**;
+  - R2 una ruta explícita inexistente **aborta** (no syncia otro archivo en silencio);
+  - R3 la ruta usada **se imprime siempre** (`Excel: <ruta>`);
+  - R4 la copia del repo **se avisa**, nunca se usa en silencio;
+  - R5/R6 precedencia de precios `Excel > CSV > fórmula` y match de nombres normalizado
+    (sin tildes ni mayúsculas), ignorando comentarios, vacías y valores no numéricos;
+  - R7 el catálogo es **estable**: dos corridas dan el mismo JSON salvo `meta.generado`.
+- **Agujero cerrado por el worker**: el comprobante "se respeta el Excel indicado a mano" sólo
+  se imprimía cuando la ruta explícita era *otra* cosa; con la ruta explícita apuntando a la copia
+  del repo, el tool le pedía al DM "borrá la copia del repo" — es decir, borrar el archivo que
+  acababa de señalar a mano. Ahora el comprobante se imprime **siempre** que la ruta es explícita y
+  el aviso de OneDrive es factual.
+- **Excel verificado celda por celda**: 5 hojas, **208 fórmulas** (Cartas 196 + Tiles 12) que
+  conservan **fórmula y caché**, columna T con sus 41 `=LEN(B)` intactas, columna U con los 19
+  precios, hoja `Mobiliario` con los 5 ítems. Se editó **a nivel OOXML**, no con openpyxl
+  (openpyxl borra el caché y el sync abortaría). Excel lo abre **sin diálogo de reparación**.
+- **Commits de la feature** (rama `feature/v1-2-equilibrio-mercado-mazmorra`, sin push):
+  `cd957fd` datos · `26d6a50` app · `88c7fe1` docs · `36b2092` cierre de docs ·
+  `ffe2736` precios + mobiliario desde el Excel · + test del pipeline.
