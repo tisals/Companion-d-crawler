@@ -30,3 +30,36 @@
    - Integrado directamente en la vista de Mesa.
    - Flujo por tiempos: Revelar -> Sala en tensión -> Decisión de acción (Buscar / Trampa D6 / Avanzar sin buscar).
 
+## Arquitectura v1.2 (datos en runtime, sin alucinaciones)
+
+- **Fuente de verdad de las cartas:** el Excel `listado de cartas2.xlsx` (hojas `Cartas` y `otras`).
+  Los datos ya **no** se hornean dentro de `index.html`: el Excel se compila a un catálogo de datos.
+- **Pipeline:**
+  `listado de cartas2.xlsx` -> `python tools/sync-cartas.py` -> `cards_metadata.json` -> la app lo carga en runtime.
+- **Archivos nuevos:**
+
+  | Archivo | Qué hace |
+  |---------|----------|
+  | `js/algoritmo.js` | Núcleo puro (sin DOM): RNG sembrado, plan de expedición, selección de enemigos, cuadrillas, daño derivado de la carta, botín, mercado, presupuesto de despliegue, escala de peligro. |
+  | `js/catalogo.js` | Normaliza y valida `cards_metadata.json`; marca como `incompleto` las cartas sin datos de combate. |
+  | `cards_metadata.json` | Catálogo de cartas generado desde el Excel (versionado en git). |
+  | `tools/sync-cartas.py` | Excel -> `cards_metadata.json`. |
+  | `tools/verificar-assets.py` | Verifica que toda imagen referenciada exista en disco (case-sensitive). |
+  | `tools/test-algoritmo.mjs` | Tests del núcleo puro: `node tools/test-algoritmo.mjs`. |
+  | `odd/tasks/` | Documentos de trabajo: specs, tareas y bitácora de cada feature. |
+
+- **Regla anti-alucinación:** si a una carta le falta un campo de combate, la app la muestra con
+  "falta dato" y **no** la sortea. No hay valores por defecto inventados (ni stats, ni enemigos).
+- **Almacenamiento:** `localStorage` `kikin_battles_hub_v9` (migración desde v8) + Exportación / Importación en JSON.
+
+## Reglas de la v1.2 (jugabilidad)
+
+1. **Estructura de la mazmorra:** el plan de expedición es `sala, pasillo, sala, pasillo...`.
+   La última sala es la **sala del trono** y siempre trae al jefe de la misión elegido.
+2. **Cuadrillas:** una carta con `Cantidad = N` genera N fichas con vida propia; se derrotan de a una.
+3. **Daño:** los botones salen del rango de la carta (`Daño min` / `Daño max`) y hay daño libre de a uno.
+4. **Vida:** la de la carta manda; el escalado por jugadores (+25 por jugador extra) se muestra explícito.
+5. **Mercado:** rota sobre las cartas de equipo y habilidad del mazo (3 a 5 por categoría), con precio en oro.
+6. **Puntos de despliegue (competitivo):** 2-3 jugadores -> 50 pts | 4-5 -> 40 pts | 6 -> 20 pts.
+7. **Eventos:** siempre manuales (el mazo de eventos físico manda).
+

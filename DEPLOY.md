@@ -42,6 +42,13 @@ Queda con icono propio (espadas cruzadas), se abre sin barras del navegador y **
   siguen en esta carpeta de OneDrive; al repo solo van los `.webp` que usa la app.
 - **Si cambiás una imagen**: volvé a exportarla como PNG y corré `python tools/convertir-webp.py`,
   después `git add -A && git commit && git push`.
+- **Si cambiás el Excel de cartas** (vida, daño, equipo, habilidades, misiones, eventos): corré
+  `python tools/sync-cartas.py` para regenerar `cards_metadata.json`, y después
+  `python tools/verificar-assets.py` para chequear que todas las imágenes existan.
+  El JSON **va versionado**: la app lo lee en runtime (no se hornea en `index.html`).
+  Antes de comitear, corré `node tools/test-algoritmo.mjs`.
+- **Después de tocar `sw.js` o el shell**: bumpeá `CACHE_NAME` (en `sw.js`) para que el celular
+  baje la versión nueva en vez de servir la cacheada.
 - **Las puertas/entradadas** viven en `tiles_metadata.json`: se editan en la app y se Bajan con
   *Ajustes & PWA → Exportar JSON*; hay que copiar ese archivo al repo y volver a subirlo.
 - Si abrís la app con doble clic (`file://`), el navegador bloquea la lectura del JSON por CORS y

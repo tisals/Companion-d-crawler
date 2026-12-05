@@ -89,3 +89,41 @@ Esto ya está decidido o es trabajo grande; anotalo si te aparece, pero no le de
 1. En la app: **Ajustes & PWA → 🐞 Incidencias → Exportar** (`.md`).
 2. **Exportá el JSON** de la partida y guardalo junto al `.md`.
 3. Con esos dos archivos alcanza para armar la lista de la v1.1 sin volver a la mesa.
+
+---
+
+## 7. Protocolo de prueba v1.2 (equilibrio, mercado y pipeline)
+
+Objetivo: verificar los cambios de la v1.2 contra la app y contra el tablero físico.
+
+### 7.1 Antes de la sesión
+
+| Paso | Por qué |
+|------|---------|
+| `python tools/sync-cartas.py` | El Excel es la fuente de verdad: sin esto la app usa el catálogo viejo. |
+| `python tools/verificar-assets.py` | Confirma que ninguna imagen referenciada falte en disco. |
+| `node tools/test-algoritmo.mjs` | Tests del núcleo puro: tienen que pasar antes de jugar. |
+| Exportar el JSON | Respaldo de la partida en curso. |
+
+### 7.2 Qué verificar en la partida (marcá ✓ o ✗)
+
+| # | Qué mirar | OK cuando |
+|---|-----------|-----------|
+| 1 | Ambientación **Exterior** y una loseta nueva | aparece el arte exterior, nunca el del interior |
+| 2 | Daño a un monstruo | el botón **-1** y el input "Aplicar" permiten marcar 12 exactos |
+| 3 | Ficha del enemigo | la vida muestra `carta N` cuando hay escalado por jugadores |
+| 4 | Última fila de la app | el menú inferior **no** tapa las estadísticas |
+| 5 | Pestaña **Mercado** | 3 a 5 de equipo y 3 a 5 de habilidades con precio en oro; comprar y equipar cambia la defensa del héroe |
+| 6 | Enemigo con `Cantidad = 2` (Elementales) | aparecen 2 fichas; al matar una, la otra sigue viva |
+| 7 | Registrar mobiliario dos veces | no sale el mismo ítem dos veces; el Armero en Ruinas suma **+5 Defensa** |
+| 8 | Explorar 5 salas | entre sala y sala hay siempre un pasillo |
+| 9 | La quinta sala | trae al jefe de la misión elegido; no se repite la misma carta `Principal` |
+| 10 | Revelar una loseta | **no** aparece ningún evento solo; el HUD muestra Oro, AP y Peligro con etiqueta |
+| 11 | Modo Competitivo con 6 jugadores | mapa completo desde el inicio, 6 bases y 20 puntos de despliegue por jugador |
+
+### 7.3 Si algo falla
+
+1. Anotalo con el formato de la sección 3 (qué · dónde · qué esperabas vs qué pasó).
+2. Si el dato viene del Excel, corregilo en el Excel y volvé a correr `tools/sync-cartas.py`.
+   **No** edites `cards_metadata.json` a mano: se regenera.
+3. Si es un problema de lógica, corré `node tools/test-algoritmo.mjs` y anexá la salida.
