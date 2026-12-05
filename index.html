@@ -602,6 +602,13 @@
                     (celda, tile o enemigo) y se exporta en Markdown para la v1.1.
                 </p>
                 <div class="flex items-center justify-between px-2 py-1.5 rounded bg-[#121216] border border-[#2a2a38]">
+                    <div class="min-w-0">
+                        <div class="text-[11px] text-[#e8e6e3] font-semibold">Versión de la app</div>
+                        <div class="text-[9px] text-[#9a9690]" id="app-version-info">v1.2.0 · verificando…</div>
+                    </div>
+                    <button onclick="actualizarApp()" class="shrink-0 px-3 py-1 rounded text-[10px] font-bold border bg-[#1c1c24] text-[#c9a227] border-[#8a7020]" title="Buscar la versión nueva y recargar la app">🔄 Actualizar</button>
+                </div>
+                <div class="flex items-center justify-between px-2 py-1.5 rounded bg-[#121216] border border-[#2a2a38]">
                     <div>
                         <div class="text-[11px] text-[#e8e6e3] font-semibold">Sorteo automático de eventos</div>
                         <div class="text-[9px] text-[#9a9690]">Apagado por defecto: los eventos salen del mazo físico (botón 🎴 Evento).</div>
@@ -2182,6 +2189,60 @@
                 enemyGroup: enemyData ? enemyData.enemyGroup : [],
                 trapData: trapData
             };
+        }
+
+        // --- ACTUALIZACIÓN DE LA APP (PWA) ---
+        // El Service Worker ya actualiza el código solo (network-first), pero en
+        // el campo, con la app cacheada, conviene poder forzar la actualización:
+        // este botón busca la versión nueva y recarga.
+        const APP_VERSION = '1.2.0';
+
+        function renderVersionInfo() {
+            const info = document.getElementById('app-version-info');
+            if (!info) return;
+            const base = 'v' + APP_VERSION;
+            if (!('serviceWorker' in navigator)) {
+                info.textContent = base + ' · sin Service Worker (abrila por https)';
+                return;
+            }
+            navigator.serviceWorker.getRegistration().then(function (reg) {
+                if (!reg) {
+                    info.textContent = base + ' · SW sin registrar (se registra al abrirla)';
+                    return;
+                }
+                if (reg.waiting) {
+                    info.textContent = base + ' · ¡hay una versión nueva esperando! Tocá Actualizar';
+                    return;
+                }
+                info.textContent = base + ' · SW activo';
+            }).catch(function () {
+                info.textContent = base;
+            });
+        }
+
+        function actualizarApp() {
+            const info = document.getElementById('app-version-info');
+            if (info) info.textContent = 'Buscando actualizaciones…';
+            if (!('serviceWorker' in navigator)) {
+                if (info) info.textContent = 'v' + APP_VERSION + ' · sin Service Worker: recargá la página.';
+                return;
+            }
+            navigator.serviceWorker.getRegistration().then(function (reg) {
+                if (!reg) {
+                    if (info) info.textContent = 'v' + APP_VERSION + ' · SW sin registrar: recargá la página y se registra.';
+                    return null;
+                }
+                return reg.update().then(function () {
+                    return reg;
+                });
+            }).then(function (reg) {
+                if (!reg) return;
+                if (info) info.textContent = '✓ Versión descargada. Recargando…';
+                // El SW nuevo toma el control en el próximo arranque: recargamos.
+                setTimeout(function () { location.reload(); }, 600);
+            }).catch(function (e) {
+                if (info) info.textContent = 'No se pudo actualizar: ' + (e && e.message ? e.message : e);
+            });
         }
 
         // --- CATÁLOGO DE CARTAS (Excel -> cards_metadata.json) ---
@@ -5207,7 +5268,7 @@
             if (tabId === 'tabletop') renderTabletopMatrix();
             else if (tabId === 'bestiary') renderEntities();
             else if (tabId === 'tiles') renderTiles();
-            else if (tabId === 'settings') { updateSettingsStatsUI(); renderEventosAuto(); renderIncidencias(); renderAvisosCatalogo(); }
+            else if (tabId === 'settings') { updateSettingsStatsUI(); renderEventosAuto(); renderIncidencias(); renderAvisosCatalogo(); renderVersionInfo(); }
             else if (tabId === 'log') { renderMisiones(); renderMazoEventos(); renderMisionJefe(); }
             else if (tabId === 'market') renderMarket();
         }
@@ -5291,6 +5352,7 @@
             renderIncidencias();
             renderEventosAuto();
             renderAvisosCatalogo();
+            renderVersionInfo();
 
             // Al cambiar el tamaño de la ventana el mapa se reacomoda.
             let resizeTimer = null;
