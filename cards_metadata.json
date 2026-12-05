@@ -1,13 +1,14 @@
 {
   "meta": {
     "fuente": "listado de cartas2.xlsx",
-    "generado": "2026-12-05T16:31:11Z",
+    "generado": "2026-12-05T21:10:34Z",
     "version": "1.0",
     "hojas": [
       "Cartas",
-      "otras"
+      "otras",
+      "Mobiliario"
     ],
-    "mobiliarioOrigen": "respaldo (sin hoja en el Excel)",
+    "mobiliarioOrigen": "hoja 'Mobiliario' del Excel",
     "resumen": {
       "enemigos": 14,
       "equipo": 11,
@@ -395,7 +396,7 @@
       "bonoEnergia": null,
       "puntosDespliegue": 1,
       "ponderado": 3.7,
-      "oro": 25,
+      "oro": 20,
       "imagen": "",
       "completo": true
     },
@@ -414,7 +415,7 @@
       "bonoEnergia": null,
       "puntosDespliegue": 0,
       "ponderado": 0.0,
-      "oro": 10,
+      "oro": 15,
       "imagen": "",
       "completo": true
     },
@@ -433,7 +434,7 @@
       "bonoEnergia": null,
       "puntosDespliegue": 1,
       "ponderado": 3.1,
-      "oro": 25,
+      "oro": 30,
       "imagen": "",
       "completo": true
     },
@@ -452,7 +453,7 @@
       "bonoEnergia": null,
       "puntosDespliegue": 2,
       "ponderado": 0.2,
-      "oro": 50,
+      "oro": 40,
       "imagen": "",
       "completo": true
     },
@@ -471,7 +472,7 @@
       "bonoEnergia": null,
       "puntosDespliegue": 2,
       "ponderado": 7.2,
-      "oro": 50,
+      "oro": 60,
       "imagen": "",
       "completo": true
     },
@@ -490,7 +491,7 @@
       "bonoEnergia": null,
       "puntosDespliegue": 2,
       "ponderado": 8.2,
-      "oro": 50,
+      "oro": 70,
       "imagen": "",
       "completo": true
     },
@@ -509,7 +510,7 @@
       "bonoEnergia": null,
       "puntosDespliegue": 2,
       "ponderado": 7.8,
-      "oro": 50,
+      "oro": 60,
       "imagen": "",
       "completo": true
     },
@@ -528,7 +529,7 @@
       "bonoEnergia": 10,
       "puntosDespliegue": 1,
       "ponderado": 4.1,
-      "oro": 25,
+      "oro": 35,
       "imagen": "",
       "completo": true
     },
@@ -547,7 +548,7 @@
       "bonoEnergia": null,
       "puntosDespliegue": null,
       "ponderado": null,
-      "oro": 10,
+      "oro": 20,
       "imagen": "",
       "completo": false
     }
@@ -568,7 +569,7 @@
       "bonoEnergia": null,
       "puntosDespliegue": 1,
       "ponderado": 0.1,
-      "oro": 25,
+      "oro": 20,
       "imagen": "",
       "completo": true
     },
@@ -587,7 +588,7 @@
       "bonoEnergia": null,
       "puntosDespliegue": 1,
       "ponderado": 0.1,
-      "oro": 25,
+      "oro": 20,
       "imagen": "",
       "completo": true
     },
@@ -625,7 +626,7 @@
       "bonoEnergia": null,
       "puntosDespliegue": 1,
       "ponderado": 0.0,
-      "oro": 25,
+      "oro": 30,
       "imagen": "",
       "completo": true
     },
@@ -644,7 +645,7 @@
       "bonoEnergia": null,
       "puntosDespliegue": 2,
       "ponderado": 0.2,
-      "oro": 50,
+      "oro": 35,
       "imagen": "",
       "completo": true
     },
@@ -663,7 +664,7 @@
       "bonoEnergia": null,
       "puntosDespliegue": 2,
       "ponderado": 0.2,
-      "oro": 50,
+      "oro": 40,
       "imagen": "",
       "completo": true
     },
@@ -682,7 +683,7 @@
       "bonoEnergia": null,
       "puntosDespliegue": 2,
       "ponderado": 0.1,
-      "oro": 50,
+      "oro": 45,
       "imagen": "",
       "completo": true
     },
@@ -701,7 +702,7 @@
       "bonoEnergia": null,
       "puntosDespliegue": 2,
       "ponderado": 0.2,
-      "oro": 50,
+      "oro": 35,
       "imagen": "",
       "completo": true
     }

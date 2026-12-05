@@ -13,8 +13,22 @@ Uso:
 Resolucion del Excel (en este orden):
     1) argumento de la linea de comandos
     2) variable de entorno KIKIN_EXCEL
-    3) raiz del repo  (BASE/listado de cartas2.xlsx)
-    4) ruta legacy de OneDrive (EXCEL_LEGACY)
+    3) ruta legacy de OneDrive (EXCEL_LEGACY)  <- Excel maestro del DM
+    4) raiz del repo  (BASE/listado de cartas2.xlsx)
+
+Se usa el PRIMERO que exista. PERO si la copia del repo existe y es MAS
+RECIENTE (mtime) que el Excel elegido, gana la copia del repo y se imprime
+un aviso explicito: el sync nunca se queda en silencio con una copia vieja.
+
+EXCEPTO si la ruta se pidio A MANO (argumento o KIKIN_EXCEL): esa ruta es
+INAMOVIBLE, la copia del repo no la reemplaza, y el sync imprime el
+comprobante "AVISO: se respeta el Excel indicado a mano".
+
+Precios del mercado (equipo / habilidades), en este orden:
+    1) columna "Costo Oro" de la hoja "Cartas" del Excel (fuente de verdad)
+    2) tools/precios-mercado.csv (capa editable por el DM, si el Excel no
+       tiene valor en esa fila)
+    3) formula de respaldo: max(5, PD * 25), o 10 si la carta no tiene PD
 
 Reglas de oro:
   - Ningun valor inventado: si a una celda le falta el dato, va `null`.
@@ -53,6 +67,25 @@ EXCEL_LEGACY = (
 )
 RUTA_CARTAS = os.path.join(BASE, "imagenes", "Cartas")
 PREFIJO_CARTAS = "./imagenes/Cartas/"
+
+# Capa de precios editable por el DM (no necesita tocar el Excel maestro).
+RUTA_PRECIOS_CSV = os.path.join(BASE, "tools", "precios-mercado.csv")
+
+# Aviso que se imprime cuando la copia del repo del Excel es la que se usa
+# porque es mas reciente que el Excel maestro de OneDrive.
+AVISO_COPIA_MAS_RECIENTE = (
+    "AVISO: se usó la copia del repo porque es más reciente que el Excel de "
+    "OneDrive. Si editaste el Excel de OneDrive, copialo de vuelta (o borrá la "
+    "copia del repo)."
+)
+
+# Aviso inverso: se esta usando la copia del repo pero el Excel maestro de
+# OneDrive es mas nuevo -> se sincronizarian datos viejos.
+AVISO_COPIA_VIEJA = (
+    "AVISO: el Excel de OneDrive es más reciente que la copia del repo, pero se "
+    "está usando la copia del repo: copiá el Excel de OneDrive al repo (o borrá "
+    "la copia del repo) para no sincronizar una copia vieja."
+)
 
 
 # --------------------------------------------------------------------------
@@ -232,16 +265,117 @@ def normalizar(texto):
 
 
 # --------------------------------------------------------------------------
+# Capa de precios editable: tools/precios-mercado.csv
+# --------------------------------------------------------------------------
+# El Excel maestro del DM esta en OneDrive y no se puede escribir ahi
+# (Defender CFA). Este CSV es la via editable para los precios del mercado:
+# el DM lo abre con Excel, ajusta el CostoOro y lo deja en el repo.
+#
+# Formato (separador `;`): Nombre;Tipo;CostoOro;PuntosDespliegue;Efecto
+# Se ignoran las lineas vacias, las que empiezan con `#` (comentarios) y las
+# filas cuyo CostoOro no es un numero entero.
+def leer_precios_csv(ruta):
+    """
+    Lee la capa de precios del CSV.
+
+    Devuelve (precios, avisos, existe):
+      precios: {nombre_normalizado: {tipo_normalizado: oro}}
+      avisos:  lineas del CSV que se ignoraron (con motivo)
+      existe:  False si el archivo no esta (no es un error: se sigue con el
+               Excel y la formula de respaldo)
+    """
+    precios = {}
+    avisos = []
+    if not os.path.isfile(ruta):
+        return precios, avisos, False
+
+    with open(ruta, "r", encoding="utf-8-sig") as fh:
+        for numero, linea in enumerate(fh, start=1):
+            texto = linea.strip()
+            if not texto or texto.startswith("#"):
+                continue
+            partes = [p.strip() for p in texto.split(";")]
+            if len(partes) < 3:
+                avisos.append(
+                    "CSV de precios linea %d ignorada: faltan columnas" % numero
+                )
+                continue
+            nombre, tipo, oro_texto = partes[0], partes[1], partes[2]
+            # Fila de encabezado: no es un dato.
+            if normalizar(nombre) == "nombre" and normalizar(oro_texto) == "costooro":
+                continue
+            if not nombre:
+                avisos.append("CSV de precios linea %d ignorada: sin nombre" % numero)
+                continue
+            try:
+                oro = int(oro_texto)
+            except (TypeError, ValueError):
+                avisos.append(
+                    "CSV de precios linea %d ignorada: CostoOro no es un numero (%r)"
+                    % (numero, oro_texto)
+                )
+                continue
+            precios.setdefault(normalizar(nombre), {})[normalizar(tipo)] = oro
+
+    return precios, avisos, True
+
+
+def precio_csv(precios, nombre, tipo):
+    """Precio del CSV para una carta. None si el CSV no tiene ese nombre."""
+    if not precios or not nombre:
+        return None
+    por_tipo = precios.get(normalizar(nombre))
+    if not por_tipo:
+        return None
+    if tipo is not None:
+        exacto = por_tipo.get(normalizar(tipo))
+        if exacto is not None:
+            return exacto
+    if len(por_tipo) == 1:
+        return next(iter(por_tipo.values()))
+    return None
+
+
+def resumen_precios(contador):
+    """Lineas del resumen con quantas cartas tomó cada origen de precio."""
+    return [
+        "Precios de mercado (equipo + habilidades):",
+        '  desde el Excel "Costo Oro"   : %d' % contador.get("excel", 0),
+        "  desde el CSV de precios      : %d" % contador.get("csv", 0),
+        "  desde la formula de respaldo : %d" % contador.get("formula", 0),
+    ]
+
+
+# --------------------------------------------------------------------------
 # Lectura del Excel
 # --------------------------------------------------------------------------
+def mtime_excel(ruta):
+    """mtime del Excel, o None si el archivo no se puede leer."""
+    try:
+        return os.path.getmtime(ruta)
+    except OSError:
+        return None
+
+
 def resolver_excel(arg_cli):
     """
-    Resolucion del Excel: argumento CLI > KIKIN_EXCEL > raiz del repo > legacy.
+    Resolucion del Excel: CLI > KIKIN_EXCEL > OneDrive (maestro) > raiz del repo.
 
-    Un caminho pedido explicitamente es AUTORITATIVO: si no existe, se aborta
+    Un caminho pedido explicitamente es AUTORITATIVO en cuanto a su EXISTENCIA: si no esta, se aborta
     (no se cae al siguiente de la lista, que syncaria otro archivo en
     silencio y el DM creeria que sincronizo el que pidio).
+
+    Anti-copia-vieja: si la copia del repo existe y es MAS RECIENTE (mtime)
+    que el Excel elegido, se usa la copia del repo y se devuelve un aviso
+    explicito. El sync nunca se queda en silencio con una copia vieja.
+
+    Ruta INAMOVIBLE: si el Excel se pidio a mano (argumento o KIKIN_EXCEL), esa
+    ruta no se reemplaza por la copia del repo ni por ningun otro candidato, y
+    se devuelve el comprobante "AVISO: se respeta el Excel indicado a mano".
+
+    Devuelve (origen, ruta, avisos).
     """
+    avisos = []
     explicitas = []
     if arg_cli:
         explicitas.append(("argumento de la linea de comandos", os.path.abspath(arg_cli)))
@@ -256,19 +390,90 @@ def resolver_excel(arg_cli):
             )
 
     candidatas = list(explicitas)
-    candidatas.append(("raiz del repo", os.path.join(BASE, EXCEL_NOMBRE)))
     candidatas.append(("ruta legacy de OneDrive", EXCEL_LEGACY))
+    candidatas.append(("raiz del repo", os.path.join(BASE, EXCEL_NOMBRE)))
 
+    elegida = None
+    origen_elegida = None
+    es_explicita = False
     for origen, ruta in candidatas:
         if os.path.isfile(ruta):
-            return origen, ruta
-    detalle = "\n".join("  - %s: %s" % (o, r) for o, r in candidatas)
-    sys.exit(
-        "ERROR: no se encuentra el Excel de cartas.\n"
-        "Se busco, en este orden:\n%s\n"
-        "Pasalo por argumento (python tools/sync-cartas.py <ruta>) "
-        "o con KIKIN_EXCEL=<ruta>." % detalle
-    )
+            elegida, origen_elegida = ruta, origen
+            es_explicita = origen in dict(explicitas)
+            break
+    if elegida is None:
+        detalle = "\n".join("  - %s: %s" % (o, r) for o, r in candidatas)
+        sys.exit(
+            "ERROR: no se encuentra el Excel de cartas.\n"
+            "Se busco, en este orden:\n%s\n"
+            "Pasalo por argumento (python tools/sync-cartas.py <ruta>) "
+            "o con KIKIN_EXCEL=<ruta>." % detalle
+        )
+
+    ruta_repo = os.path.join(BASE, EXCEL_NOMBRE)
+    es_la_del_repo = os.path.abspath(elegida) == os.path.abspath(ruta_repo)
+
+    # La copia del repo gana si es mas reciente que lo elegido: nunca nos
+    # quedamos en silencio con una copia vieja.
+    # EXCEPTO si el Excel fue pedido explicitamente (argumento o variable de
+    # entorno): en ese caso la ruta es INAMOVIBLE, porque el DM apunto a ese
+    # archivo a proposito y syncizar otro en su lugar seria mentirle.
+    if not es_la_del_repo and not es_explicita and os.path.isfile(ruta_repo):
+        m_repo = mtime_excel(ruta_repo)
+        m_elegida = mtime_excel(elegida)
+        if m_repo is not None and (m_elegida is None or m_repo > m_elegida):
+            elegida, origen_elegida = ruta_repo, "raiz del repo"
+            es_la_del_repo = True
+
+    # Comprobante de la ruta INAMOVIBLE: si el Excel se pidio a mano, se avisa
+    # SIEMPRE (aunque la ruta indicada sea justamente la copia del repo), para
+    # que el DM tenga siempre el aviso de que su indicacion se respeta.
+    if es_explicita:
+        if es_la_del_repo:
+            avisos.append(
+                "AVISO: se respeta el Excel indicado a mano (%s): %s."
+                % (origen_elegida, elegida)
+            )
+        else:
+            avisos.append(
+                "AVISO: se respeta el Excel indicado a mano (%s): %s. "
+                "La copia del repo no lo reemplaza." % (origen_elegida, elegida)
+            )
+
+    # Aviso: si se esta usando la copia del repo, el DM tiene que saber si su
+    # Excel de OneDrive quedo viejo (o si no se pudo leer).
+    if es_la_del_repo:
+        m_repo = mtime_excel(ruta_repo)
+        m_maestro = mtime_excel(EXCEL_LEGACY)
+        if es_explicita:
+            # El DM apunto a este archivo a proposito: se informa COMO esta el
+            # Excel maestro, pero NO se le pide que lo sobreescriba ni que
+            # borre el archivo que acaba de indicar.
+            if m_maestro is None:
+                avisos.append(
+                    "AVISO: el Excel de OneDrive no se pudo leer ahora (puede que "
+                    "tu edición todavía no esté sincronizada). Se usa el Excel "
+                    "indicado a mano."
+                )
+            elif m_repo is not None and m_maestro > m_repo:
+                avisos.append(
+                    "AVISO: el Excel de OneDrive es más reciente que el que "
+                    "indicaste a mano, pero se respeta tu indicación: no se usa."
+                )
+        elif m_maestro is None:
+            # El Excel maestro no se pudo leer (OneDrive sin sincronizar,
+            # bloqueado, etc.): no se puede comparar, asi que se avisa igual.
+            avisos.append(
+                AVISO_COPIA_MAS_RECIENTE
+                + " (el Excel de OneDrive no se pudo leer ahora: puede que tu "
+                  "edición todavía no esté sincronizada.)"
+            )
+        elif m_repo is not None and m_repo > m_maestro:
+            avisos.append(AVISO_COPIA_MAS_RECIENTE)
+        elif m_repo is not None and m_maestro > m_repo:
+            avisos.append(AVISO_COPIA_VIEJA)
+
+    return origen_elegida, elegida, avisos
 
 
 def copiar_excel(origen):
@@ -501,7 +706,8 @@ def construir_enemigo(hoja, fila, indice, por_familia, avisos):
     }
 
 
-def construir_equipo_o_habilidad(hoja, fila, tipo, avisos):
+def construir_equipo_o_habilidad(hoja, fila, tipo, avisos, precios_csv=None,
+                                 contador_precios=None):
     """
     Equipo y Habilidad comparten la misma forma.
 
@@ -516,18 +722,31 @@ def construir_equipo_o_habilidad(hoja, fila, tipo, avisos):
     efecto = valor(hoja.celda(fila, "Efecto / Acción Especial"))
     bonus_energia = entero(hoja.celda(fila, "Vida (C/U)"))
 
-    # Precio de mercado: la columna "Costo Oro" del Excel manda; si no existe
-    # (hoy no existe) se aplica la formula documentada arriba.
+    # Precio de mercado, en este orden:
+    #   1) columna "Costo Oro" del Excel (la fuente de verdad del DM)
+    #   2) tools/precios-mercado.csv (capa editable, si el Excel no tiene valor)
+    #   3) formula de respaldo: max(5, PD * 25), o 10 si la carta no tiene PD
     if hoja.tiene("Costo Oro"):
         oro_columna = entero(hoja.celda(fila, "Costo Oro"))
     else:
         oro_columna = None
     if oro_columna is not None:
         oro = oro_columna
-    elif pd is not None and pd > 0:
-        oro = max(ORO_MINIMO, int(round(pd * ORO_POR_PUNTO)))
+        origen_precio = "excel"
     else:
-        oro = ORO_POR_DEFECTO_SIN_PD
+        oro_csv = precio_csv(precios_csv or {}, nombre, tipo)
+        if oro_csv is not None:
+            oro = oro_csv
+            origen_precio = "csv"
+        elif pd is not None and pd > 0:
+            oro = max(ORO_MINIMO, int(round(pd * ORO_POR_PUNTO)))
+            origen_precio = "formula"
+        else:
+            oro = ORO_POR_DEFECTO_SIN_PD
+            origen_precio = "formula"
+
+    if contador_precios is not None:
+        contador_precios[origen_precio] = contador_precios.get(origen_precio, 0) + 1
 
     completo = any(v is not None for v in (pd, ataque, defensa, efecto))
     if not completo:
@@ -667,8 +886,11 @@ def parsear_evento(texto):
 def main():
     ap = argparse.ArgumentParser(
         description="Genera cards_metadata.json desde el Excel de cartas.",
-        epilog="El Excel se resuelve por: argumento CLI > KIKIN_EXCEL > raiz "
-               "del repo > ruta legacy de OneDrive.",
+        epilog="El Excel se resuelve por: argumento CLI > KIKIN_EXCEL > ruta "
+               "legacy de OneDrive > raiz del repo (si la copia del repo es mas "
+               "reciente, gana la copia del repo y se avisa). Una ruta "
+               "explicita (argumento o KIKIN_EXCEL) es INAMOVIBLE: la copia "
+               "del repo no la reemplaza y se avisa.",
     )
     ap.add_argument(
         "excel",
@@ -683,7 +905,14 @@ def main():
     except ImportError:
         sys.exit("Falta openpyxl. Instalalo con:  pip install openpyxl")
 
-    origen_excel, ruta_excel = resolver_excel(args.excel)
+    origen_excel, ruta_excel, avisos_excel = resolver_excel(args.excel)
+
+    # La ruta usada SIEMPRE se imprime: nunca hay silencio sobre de que Excel
+    # salio el catalogo.
+    print("Excel: %s" % ruta_excel)
+    for aviso in avisos_excel:
+        print(aviso)
+    print("")
 
     tmpdir, copia = copiar_excel(ruta_excel)
     try:
@@ -704,16 +933,26 @@ def main():
         indice, por_familia = construir_indice_imagenes(RUTA_CARTAS)
         avisos = []
 
+        # Capa de precios editable (CSV). Si no existe, se sigue con el Excel
+        # y la formula de respaldo (no es un error).
+        precios_csv, avisos_csv, csv_existe = leer_precios_csv(RUTA_PRECIOS_CSV)
+        avisos.extend(avisos_csv)
+        contador_precios = {"excel": 0, "csv": 0, "formula": 0}
+
         enemigos = [
             construir_enemigo(hoja_cartas, f, indice, por_familia, avisos)
             for f in grupos["Enemigo"]
         ]
         equipo = [
-            construir_equipo_o_habilidad(hoja_cartas, f, "Equipo", avisos)
+            construir_equipo_o_habilidad(
+                hoja_cartas, f, "Equipo", avisos, precios_csv, contador_precios
+            )
             for f in grupos["Equipo"]
         ]
         habilidades = [
-            construir_equipo_o_habilidad(hoja_cartas, f, "Habilidad", avisos)
+            construir_equipo_o_habilidad(
+                hoja_cartas, f, "Habilidad", avisos, precios_csv, contador_precios
+            )
             for f in grupos["Habilidad"]
         ]
         heroes = [
@@ -790,6 +1029,13 @@ def main():
     for clave in ("enemigos", "equipo", "habilidades", "heroes",
                   "mobiliario", "misiones", "eventos"):
         print("  %-13s %3d" % (clave, len(catalogo[clave])))
+
+    print("")
+    for linea in resumen_precios(contador_precios):
+        print(linea)
+    if not csv_existe:
+        print("  (no existe %s: los precios salen del Excel o de la formula de respaldo)"
+              % os.path.relpath(RUTA_PRECIOS_CSV, BASE))
 
     incompletas = []
     for clave in ("enemigos", "equipo", "habilidades", "mobiliario"):

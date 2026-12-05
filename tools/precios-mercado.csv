@@ -1,0 +1,24 @@
+# PROPUESTA de precios en oro del mercado (v1.2). Es una REFERENCIA para el DM:
+# los precios definitivos salen de la columna "Costo Oro" de la hoja "Cartas" del Excel
+# (si no existe esa columna, tools/sync-cartas.py usa la fórmula de respaldo documentada).
+# Abrilo con Excel, ajustá los valores y copialos a tu Excel maestro en la columna "Costo Oro".
+Nombre;Tipo;CostoOro;PuntosDespliegue;Efecto
+Espada;Equipo;25;1;Permite mover 3 casillas antes de atacar.
+Dagas Gemelas;Equipo;25;1;Ataca dos veces por activación a corta distancia.
+Arco Corto;Equipo;20;1;Ataque básico a distancia segura.
+Escudo de Madera;Equipo;15;0;Suma +2 a la defensa pasiva del portador.
+Varita Mágica;Equipo;30;1;Revela una casilla o enemigo oculto en línea de visión.
+Capa Espectral;Equipo;40;2;Invisibilidad: 1 turno en el que no puede ser atacado ni bloqueado.
+Lanza Cohetes;Equipo;60;2;Impacto en área (afecta al objetivo y casillas adyacentes).
+Cañón Láser;Equipo;70;2;Atraviesa la defensa base del enemigo.
+Rifle Francotirador;Equipo;60;2;Requiere gastar 1 acción previa en apuntar.
+Núcleo de Energía;Equipo;35;1;Permite recuperar 2 Punto de Energía (PE) una vez por ronda.
+Runas enanas;Equipo;20;;(sin datos de juego: queda fuera del mercado)
+Correr;Habilidad;20;1;Muévete hasta 5 casillas adicionales inmediatamente.
+Esquiva Táctica;Habilidad;20;1;Evita un ataque enemigo moviéndote 2 casillas gratis.
+Descansar (Curación);Habilidad;25;1;Recupera 15 puntos de vida (consume toda la acción de turno).
+Buscar Objeto;Habilidad;30;1;Permite robar una carta de equipo al estar en casilla especial.
+Destello de Luz;Habilidad;35;2;Un monstruo objetivo pierde su turno de movimiento y ataque.
+Berserker;Habilidad;40;2;Embiste hasta 3 casillas; el enemigo impactado queda noqueado 1 turno.
+Conocimiento de Batalla;Habilidad;45;2;Marca a un enemigo: todos los aliados le infligen +10 de daño extra en esta ronda.
+Levitar / Teletransporte;Habilidad;35;2;Ignora obstáculos y desplaza una miniatura aliada o enemiga 3 casillas.

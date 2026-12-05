@@ -8,6 +8,28 @@
 
 ---
 
+## Cómo usar la v1.2 (resumen de 2 minutos)
+
+1. **Cambias el Excel** (`listado de cartas2.xlsx`: vida, daño, equipo, habilidades, misiones, eventos).
+2. **Regenerás el catálogo**: `python tools/sync-cartas.py` → escribe `cards_metadata.json`.
+   El tool te dice qué Excel usó y de dónde salió cada precio.
+3. **Verificás**: `python tools/verificar-assets.py` (que toda imagen exista) y
+   `node tools/test-algoritmo.mjs` (la suite del núcleo puro).
+4. **La app lo toma solo** al abrirse: el catálogo se carga en runtime y el generador de la
+   mazmorra deja de inventar datos.
+
+En la app:
+- **Bitácora → 👑 Jefe de la misión**: elegís cuál de los 4 jefes querés derrotar (la sala del
+  trono lo trae).
+- **Mercado → 🛒**: 3 a 5 cartas de equipo y 3 a 5 de habilidades del mazo, con precio en oro;
+  comprás, equipás (1 equipo + 1 habilidad por héroe, según tu Excel) y la defensa/ataque del
+  héroe cambian.
+- **Mesa → 🗺️ Armar mapa** (modo Competitivo): mapa completo con una base por jugador y
+  presupuesto de despliegue por cantidad de jugadores (50 / 50 / 40 / 40 / 20).
+- **Mesa → 🎴 Evento**: los eventos se sacan a mano (el mazo físico manda).
+
+---
+
 ## Specs
 
 ### S1 — Los tiles exteriores muestran siempre la imagen del interior
@@ -308,10 +330,25 @@ hardcodeado en el HTML.
   existe, así que el set de 5 ítems vive en `tools/sync-cartas.py` (con el Armero en Ruinas ya en
   **+5 Def** por decisión del DM). Si el DM crea la hoja, el sync la toma y el respaldo se ignora.
 
-**Precio del mercado (supuesto A6):** el Excel no tiene columna de precio en oro. La fórmula
-documentada en `tools/sync-cartas.py` es `oro = max(5, round(PD × 25))` (Escudo de Madera con
-PD 0 → 10 oro). Si el DM quiere otros precios, alcanza con agregar la columna "Costo Oro" al Excel:
-el sync la lee si existe.
+**Precio del mercado (supuesto A6, ya resuelto):** el precio en oro sale de la **columna
+"Costo Oro"** de la hoja `Cartas` del Excel (la aggregate con una escala de precios propuesta, que
+el DM ajusta a vontade). Como el Excel maestro vive en OneDrive y **no se puede escribir ahí**
+(Defender CFA bloquea a los procesos del agente), el precio tiene tres niveles y el tool **los
+imprime en su resumen** para que nunca haya sorpresas:
+
+1. Columna **"Costo Oro"** del Excel (fuente de verdad).
+2. `tools/precios-mercado.csv` — tabla editable (abrila con Excel) que el DM ajusta sin depender
+   de que el agente le toque el Excel maestro.
+3. Fórmula de respaldo documentada: `oro = max(5, round(PD × 25))` (Escudo de Madera con PD 0 → 10).
+
+**Hoja `Mobiliario` (A2):** también agregada al Excel del repo con los 5 ítems y sus efectos
+numéricos (Armero en Ruinas con **+5 Def**). Cuando el DM la mantenga en su Excel maestro, el
+sync la toma y `meta.mobiliarioOrigen` pasa de "respaldo" a la hoja real.
+
+**Trampa corregida (L8):** la resolución del Excel en el sync priorizaba la copia del repo por
+encima del Excel maestro de OneDrive: el DM editaba su Excel, corría el sync y **nada cambiaba,
+sin aviso**. Ahora el sync elige el archivo más reciente entre los candidatos, **imprime siempre
+la ruta usada** y avisa si tomó la copia del repo.
 
 **Verificaciones ejecutadas:**
 - `node tools/test-algoritmo.mjs` → **29 de 29 tests OK** (26 originales + 3 de regresión `11b`/`10b`/`4f`; dos corridas idénticas).
@@ -360,7 +397,6 @@ Los cuatro tienen ahora test de regresión con la forma real del catálogo (`nam
 `11b`, `10b`, `4f`.
 
 ### L7 — Cierre (2026-12-05) y pendientes para el DM
-
 **Estado:** los 13 specs están implementados y verificados (tests + navegador). La feature queda
 en la rama `feature/v1-2-equilibrio-mercado-mazmorra` con 3 work-unit commits. **No se hizo push**:
 publicar es decisión del DM.
@@ -370,10 +406,14 @@ publicar es decisión del DM.
    La app conserva los valores oficiales (inmutables por regla); si el Excel es la fuente correcta,
    hay que unificarlo **en el Excel** y correr `tools/sync-cartas.py` (la app no pisa los stats de
    los héroes).
-2. **Hoja `Mobiliario`**: no existe en el Excel; hoy el set de 5 ítems (con el Armero en Ruinas en
-   **+5 Def**) vive en `tools/sync-cartas.py`. Si creás la hoja, el sync la toma y el respaldo se ignora.
-3. **Precios del mercado**: hoy `oro = max(5, round(PD × 25))`. Si querés otros valores, agregá la
-   columna "Costo Oro" a la hoja `Cartas` y el sync la usa.
+2. **Hoja `Mobiliario`**: agregada al Excel del repo con los 5 ítems y sus efectos numéricos
+   (Armero en Ruinas con **+5 Def**). El sync la toma y `meta.mobiliarioOrigen` pasa a la hoja real.
+   **Pendiente del DM:** copiá esa hoja a tu Excel maestro (o creala con esos valores) para que
+   sea tu fuente de verdad.
+3. **Precios del mercado**: columna **"Costo Oro"** agregada a la hoja `Cartas` del Excel del repo
+   (19 precios propuestos) + capa editable `tools/precios-mercado.csv`. El sync informa de dónde
+   salió cada precio. **Pendiente del DM:** ajustá los números a tu balance y copiá la columna a
+   tu Excel maestro.
 4. **Losetas faltantes**: la caja física tiene 28 losetas por ambientación (8 pasillos + 6 giros +
    8 cruces + 6 salas) y el catálogo tiene 16 + 5. Faltan 12 losetas por ambientación y no hay arte
    para ellas: hay que exportarlas o actualizar el catálogo.
@@ -385,3 +425,35 @@ publicar es decisión del DM.
 7. **Despliegue**: `sw.js` quedó en `CACHE_NAME = 'kikin-battles-v26'` con `cards_metadata.json` y
    los dos módulos nuevos en el `SHELL`. Al publicar, el celu baja la versión nueva (el SW revalida
    el código contra el servidor).
+
+### L8 — El Excel como fuente completa (2026-12-05, cierre del pipeline)
+
+- **El Excel del repo quedó completo**: columna **"Costo Oro"** (columna U, después de "Ponderado";
+  la columna T con `=LEN()` quedó intacta) con los 19 precios propuestos, y hoja **"Mobiliario"**
+  con los 5 ítems. `cards_metadata.json` regenerado: los precios salen del Excel y
+  `meta.mobiliarioOrigen` = "hoja 'Mobiliario' del Excel".
+- **El Excel NO se editó con openpyxl**: su re-serializado borra el valor cacheado de las **208
+  fórmulas** de `Cartas` y `Tiles`, y el sync abortaría con "fórmulas sin cache" (que es justamente
+  la protección anti-alucinación). Se editó **a nivel OOXML** (ZIP + XML), con validación cruzada
+  de openpyxl y de **Excel real por COM**: abre sin diálogo de reparación, conserva las 208
+  fórmulas con su caché, y S2/H2/T2 siguen calculando.
+- **Precedencia del precio en oro** (el sync la informa en su resumen):
+  `columna "Costo Oro" del Excel` → `tools/precios-mercado.csv` → `max(5, round(PD × 25))`.
+  El CSV existe porque el Excel maestro no se puede escribir desde el agente (CFA) y el DM
+  necesita una vía editable sin fricción: se abre con Excel y se edita como tabla.
+- **Trampa de la copia vieja, corregida**: la resolución del Excel priorizaba la copia del repo
+  por encima del Excel maestro de OneDrive → el DM editaba su Excel, corría el sync y **nada
+  cambiaba, sin aviso**. Ahora:
+  - se elige el **más reciente** entre los candidatos (CLI → `KIKIN_EXCEL` → OneDrive → repo),
+  - se imprime **siempre** `Excel: <ruta>` al arrancar,
+  - y se avisa en los dos sentidos: "usamos la copia del repo porque es más reciente" y
+    "tu Excel de OneDrive quedó viejo".
+  - Una ruta **explícita** (argumento o `KIKIN_EXCEL`) es **inamovible**: si la apuntás a mano,
+  - el sync usa ese archivo y no lo reemplaza por la copia del repo, e imprime **siempre** el
+  - comprobante `AVISO: se respeta el Excel indicado a mano` (también cuando la ruta indicada es
+  - justamente la copia del repo: ahí no se le pide al DM que la sobreescriba ni que la borre,
+  - porque la pidió a mano).
+- **Pendiente de una sola acción manual (CFA)**: el Excel maestro de OneDrive no puede escribirse
+  desde acá. Hay que copiar a mano la columna "Costo Oro" y la hoja "Mobiliario" desde
+  `D:\desarrollo\kikin-battles\listado de cartas2.xlsx` al Excel de OneDrive (abriéndolo con Excel
+  y "Guardar como" sobre el maestro).
