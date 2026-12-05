@@ -146,34 +146,35 @@
             </div>
         </div>
 
-        <!-- Contadores Rápidos: Jugadores, AP, Peligro y Oro -->
-        <div class="flex items-center space-x-1.5 sm:space-x-2">
-            <!-- Selector de Jugadores (1 a 6) -->
-            <div class="flex items-center bg-[#121216] px-2 py-1 rounded-lg border border-[#2a2a38] space-x-1" title="Cantidad de Héroes / Jugadores en mesa (Escala la Vida de los Enemigos)">
-                <span class="text-[10px] font-bold text-indigo-400">👥</span>
+        <!-- HUD de campaña: etiqueta SIEMPRE visible (no hay íconos sin leyenda) -->
+        <div class="flex items-center flex-wrap gap-1.5 sm:gap-2">
+            <!-- Jugadores en mesa -->
+            <div class="flex items-center bg-[#121216] px-2 py-1 rounded-lg border border-[#2a2a38] space-x-1" title="Jugadores en mesa. Escala la vida de los enemigos (+25 de vida por jugador extra).">
+                <span class="text-[9px] font-bold text-indigo-400">👥 Jugadores</span>
                 <button onclick="adjustPlayers(-1)" class="w-4 h-4 rounded bg-[#1c1c24] text-slate-300 font-bold text-[10px] flex items-center justify-center active:bg-[#2a2a38]">-</button>
                 <span id="global-players-val" class="text-xs font-bold text-indigo-300 min-w-[12px] text-center">2</span>
                 <button onclick="adjustPlayers(1)" class="w-4 h-4 rounded bg-indigo-700 text-white font-bold text-[10px] flex items-center justify-center active:bg-indigo-600">+</button>
             </div>
-            <!-- Puntuación / Oro -->
-            <div class="hidden sm:flex items-center bg-[#121216] px-2 py-1 rounded-lg border border-[#2a2a38] space-x-1">
-                <span class="text-[10px] font-bold text-yellow-400">🪙 ORO</span>
+            <!-- Oro: moneda del Mercado -->
+            <div class="flex items-center bg-[#121216] px-2 py-1 rounded-lg border border-[#2a2a38] space-x-1" title="Oro acumulado. Se gasta en el Mercado (equipo y habilidades) antes de empezar la partida.">
+                <span class="text-[9px] font-bold text-yellow-400">🪙 Oro</span>
                 <span id="global-gold-val" class="text-xs font-bold text-yellow-300 min-w-[14px] text-center">0</span>
             </div>
 
-            <!-- AP Tracker -->
-            <div class="flex items-center bg-[#121216] px-2 py-1 rounded-lg border border-[#2a2a38] space-x-1.5">
-                <span class="text-[10px] font-bold text-[#c9a227]">⚡<span class="hidden sm:inline"> AP</span></span>
+            <!-- AP: acciones del grupo -->
+            <div class="flex items-center bg-[#121216] px-2 py-1 rounded-lg border border-[#2a2a38] space-x-1.5" title="Puntos de Acción del grupo. Explorar una loseta cuesta 1 AP en Cooperativo, 3 AP en Competitivo y 2 AP en Dungeon Crawler.">
+                <span class="text-[9px] font-bold text-[#c9a227]">⚡ AP</span>
                 <button onclick="adjustAP(-1)" class="w-5 h-5 rounded bg-[#1c1c24] text-slate-300 font-bold text-xs flex items-center justify-center active:bg-[#2a2a38]">-</button>
                 <span id="global-ap-val" class="text-xs font-bold text-white min-w-[14px] text-center">3</span>
                 <button onclick="adjustAP(1)" class="w-5 h-5 rounded bg-[#c9a227] text-black font-bold text-xs flex items-center justify-center active:bg-[#e0b82e]">+</button>
             </div>
 
-            <!-- Peligro Tracker -->
-            <div class="flex items-center bg-[#121216] px-2 py-1 rounded-lg border border-[#2a2a38] space-x-1.5">
-                <span class="text-[10px] font-bold text-rose-400">🔥<span class="hidden sm:inline"> PELIGRO</span></span>
+            <!-- Peligro: escala 0 a 10 -->
+            <div class="flex items-center bg-[#121216] px-2 py-1 rounded-lg border border-[#2a2a38] space-x-1.5" title="Peligro de la mazmorra (0 a 10). Sube con trampas, eventos de terror y al enfrentar al jefe. Baja con pergaminos y altares.">
+                <span class="text-[9px] font-bold text-rose-400">🔥 Peligro</span>
                 <button onclick="adjustDanger(-1)" class="w-5 h-5 rounded bg-[#1c1c24] text-slate-300 font-bold text-xs flex items-center justify-center active:bg-[#2a2a38]">-</button>
                 <span id="global-danger-val" class="text-xs font-bold text-rose-300 min-w-[14px] text-center">1</span>
+                <span id="global-danger-level" class="text-[9px] font-bold text-rose-400/80">Baja</span>
                 <button onclick="adjustDanger(1)" class="w-5 h-5 rounded bg-rose-700 text-white font-bold text-xs flex items-center justify-center active:bg-rose-600">+</button>
             </div>
         </div>
@@ -195,6 +196,9 @@
         </button>
         <button onclick="switchTab('log')" id="top-tab-log" class="dm-tab-btn">
             📜 Bitácora DM
+        </button>
+        <button onclick="switchTab('market')" id="top-tab-market" class="dm-tab-btn">
+            🛒 Mercado
         </button>
     </nav>
 
@@ -237,6 +241,7 @@
                                 <button onclick="zoomMapBy(1.25)" class="w-7 h-7 flex items-center justify-center text-[#9a9690] hover:text-[#c9a227] hover:bg-[#1c1c24] text-base leading-none" title="Acercar">+</button>
                             </div>
                             <button onclick="sacarEvento(null, 'Mesa')" class="text-[10px] text-[#c9a227] hover:text-[#ffd700] bg-[#1c180a] px-2 py-0.5 rounded border border-[#8a7020]" title="Sacar un evento del mazo">🎴 Evento</button>
+                            <button onclick="armarMapaCompetitivo()" id="btn-armar-mapa" class="text-[10px] text-indigo-300 hover:text-white bg-indigo-950/40 px-2 py-0.5 rounded border border-indigo-900/60" title="Modo Competitivo: arma el mapa completo desde el inicio, con una base por jugador">🗺️ Armar mapa</button>
                             <button onclick="resetTabletopGrid()" class="text-[10px] text-rose-400 hover:text-rose-300 bg-rose-950/40 px-2 py-0.5 rounded border border-rose-900/60">
                                 Reiniciar<span class="hidden sm:inline"> Mesa</span>
                             </button>
@@ -598,8 +603,8 @@
                 </p>
                 <div class="flex items-center justify-between px-2 py-1.5 rounded bg-[#121216] border border-[#2a2a38]">
                     <div>
-                        <div class="text-[11px] text-[#e8e6e3] font-semibold">Eventos automáticos</div>
-                        <div class="text-[9px] text-[#9a9690]">Apagalos si usás el mazo de eventos físico.</div>
+                        <div class="text-[11px] text-[#e8e6e3] font-semibold">Sorteo automático de eventos</div>
+                        <div class="text-[9px] text-[#9a9690]">Apagado por defecto: los eventos salen del mazo físico (botón 🎴 Evento).</div>
                     </div>
                     <button id="toggleEventosAuto" onclick="toggleEventosAuto()" class="px-3 py-1 rounded text-[10px] font-bold border">—</button>
                 </div>
@@ -637,10 +642,58 @@
                     ⚠️ Restaurar Estado Inicial de Fábrica
                 </button>
             </div>
+
+            <div id="catalogoAvisos" class="hidden"></div>
+        </section>
+
+        <!-- ================= PESTAÑA 6: MERCADO (EQUIPO Y HABILIDADES) ================= -->
+        <section id="view-market" class="hidden space-y-4">
+            <div class="dm-card p-4 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-sm font-bold text-[#c9a227]">🛒 Mercado de Campaña</h3>
+                        <p class="text-[10px] text-[#9a9690]">La rotación sale de las cartas de equipo y habilidad del mazo (3 a 5 por categoría). El oro se gasta acá.</p>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-[10px] text-yellow-300 font-bold">🪙 <span id="market-gold-val">0</span></span>
+                        <button onclick="renovarMercado()" id="btn-renovar-mercado" class="px-2 py-1 rounded bg-[#1c1c24] border border-[#8a7020] text-[#c9a227] text-[10px] font-bold" title="Cambiar la rotación del mercado (cuesta oro)">🔄 Renovar</button>
+                    </div>
+                </div>
+                <div id="market-aviso" class="text-[10px] text-amber-300/90"></div>
+                <div>
+                    <div class="text-[11px] font-bold text-[#c9a227] uppercase tracking-wide mb-1.5">⚔️ Equipo</div>
+                    <div id="market-equipo" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+                </div>
+                <div>
+                    <div class="text-[11px] font-bold text-[#c9a227] uppercase tracking-wide mb-1.5">✨ Habilidades</div>
+                    <div id="market-habilidades" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+                </div>
+            </div>
+
+            <div class="dm-card p-4 space-y-3">
+                <h3 class="text-sm font-bold text-[#c9a227]">🎒 Inventario</h3>
+                <p class="text-[10px] text-[#9a9690]">Tocá el nombre de un héroe para equiparle o sacarle el ítem.</p>
+                <div id="market-inventario" class="space-y-1.5"></div>
+            </div>
+
+            <div class="dm-card p-4 space-y-3">
+                <h3 class="text-sm font-bold text-[#c9a227]">🧙 Equipamiento del grupo</h3>
+                <div id="market-equipamiento" class="space-y-2"></div>
+            </div>
         </section>
 
         <!-- ================= PESTAÑA 5: BITÁCORA DEL DUNGEON MASTER ================= -->
         <section id="view-log" class="hidden space-y-4">
+            <div class="dm-card p-4 space-y-3">
+                <div class="flex items-center justify-between pb-2 border-b border-[#2a2a38]">
+                    <div>
+                        <h3 class="text-sm font-bold text-[#c9a227]">👑 Jefe de la misión</h3>
+                        <p class="text-[10px] text-[#9a9690]">Elegí cuál de los jefes querés derrotar. La sala del trono (la quinta) siempre lo trae.</p>
+                    </div>
+                </div>
+                <div id="misionJefeContainer" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+            </div>
+
             <div class="dm-card p-4 space-y-3">
                 <div class="flex items-center justify-between pb-2 border-b border-[#2a2a38]">
                     <div>
@@ -687,7 +740,8 @@
     </main>
 
     <!-- ================= BARRA DE NAVEGACIÓN INFERIOR (PULGAR) ================= -->
-    <nav class="fixed bottom-0 left-0 right-0 bg-[#16161d] border-t border-[#2a2a38] px-2 py-1.5 flex items-center justify-around z-40 backdrop-blur">
+    <!-- En flujo del layout (no fixed): deja de tapar el contenido de abajo. -->
+    <nav class="shrink-0 bg-[#16161d] border-t border-[#2a2a38] px-2 py-1.5 flex items-center justify-around backdrop-blur">
         <button onclick="switchTab('tabletop')" id="nav-btn-tabletop" class="flex flex-col items-center justify-center py-1 px-3 text-[#c9a227] transition">
             <span class="text-lg">🗺️</span>
             <span class="text-[10px] font-bold">Mesa</span>
@@ -707,6 +761,10 @@
         <button onclick="switchTab('log')" id="nav-btn-log" class="flex flex-col items-center justify-center py-1 px-3 text-[#9a9690] transition">
             <span class="text-lg">📜</span>
             <span class="text-[10px] font-medium">Bitácora</span>
+        </button>
+        <button onclick="switchTab('market')" id="nav-btn-market" class="flex flex-col items-center justify-center py-1 px-3 text-[#9a9690] transition">
+            <span class="text-lg">🛒</span>
+            <span class="text-[10px] font-medium">Mercado</span>
         </button>
     </nav>
 
@@ -796,12 +854,19 @@
                             </div>
                         </div>
 
-                        <!-- Controles de Daño Rápido y Derrota -->
-                        <div id="enemy-actions-row" class="grid grid-cols-4 gap-1 pt-1">
-                            <button onclick="damageActiveEnemy(10)" class="py-1 px-0.5 bg-rose-950/60 hover:bg-rose-900 border border-rose-800 rounded text-rose-200 text-[10px] font-bold text-center">-10 HP</button>
-                            <button onclick="damageActiveEnemy(25)" class="py-1 px-0.5 bg-rose-950/60 hover:bg-rose-900 border border-rose-800 rounded text-rose-200 text-[10px] font-bold text-center">-25 HP</button>
-                            <button onclick="damageActiveEnemy(50)" class="py-1 px-0.5 bg-rose-950/60 hover:bg-rose-900 border border-rose-800 rounded text-rose-200 text-[10px] font-bold text-center">-50 HP</button>
-                            <button onclick="interactWithEnemy()" id="btn-interact-enemy" class="py-1 px-0.5 bg-emerald-700 hover:bg-emerald-600 rounded text-black text-[10px] font-extrabold text-center">Derrotar</button>
+                        <!-- Cuadrilla: un renglón por copia, con su propia vida (S6) -->
+                        <div id="enemy-copies-list" class="space-y-1 pt-1">
+                            <!-- Generado por renderEnemyCopies() -->
+                        </div>
+
+                        <!-- Daño libre: se puede marcar de a uno en uno (S2) -->
+                        <div id="enemy-actions-row" class="flex items-center gap-1 pt-1">
+                            <input type="number" id="enemy-damage-input" min="0" step="1" value="1"
+                                class="w-12 bg-[#1c1c24] border border-[#2a2a38] rounded px-1 py-1 text-white text-[10px] text-center"
+                                title="Daño exacto a aplicar (de a uno en uno)">
+                            <button onclick="damageActiveEnemyInput()" class="py-1 px-1.5 bg-rose-950/60 hover:bg-rose-900 border border-rose-800 rounded text-rose-200 text-[10px] font-bold" title="Aplicar el daño exacto">Aplicar</button>
+                            <button onclick="damageActiveEnemy(1)" class="py-1 px-1.5 bg-rose-950/60 hover:bg-rose-900 border border-rose-800 rounded text-rose-200 text-[10px] font-bold" title="Quitar 1 de vida">-1</button>
+                            <button onclick="interactWithEnemy()" id="btn-interact-enemy" class="py-1 px-1.5 bg-emerald-700 hover:bg-emerald-600 rounded text-black text-[10px] font-extrabold" title="Derrotar a toda la cuadrilla de una vez">Derrotar grupo</button>
                         </div>
                     </div>
 
@@ -1032,6 +1097,10 @@
     </div>
 
     <!-- ================= SCRIPT: LÓGICA LOCAL-FIRST & STORE ================= -->
+    <!-- Nucleo puro del algoritmo y catalogo de cartas (fuente de verdad: el Excel) -->
+    <script src="./js/algoritmo.js"></script>
+    <script src="./js/catalogo.js"></script>
+
     <script>
         // --- 1. HÉROES FIJOS (NO EDITABLES) Y BESTIARIO INICIAL ---
         const LOCKED_HEROES = [
@@ -1171,7 +1240,8 @@
         }
 
         // --- 3. PERSISTENCIA LOCAL-FIRST & STORE ---
-        const STORAGE_KEY = 'kikin_battles_hub_v8';
+        const STORAGE_KEY = 'kikin_battles_hub_v9';
+        const STORAGE_KEY_LEGADO = 'kikin_battles_hub_v8';
 
         let appState = {
             ap: 3,
@@ -1190,7 +1260,23 @@
             roomRotation: 0,
             corridorsSinceLastRoom: 0,
             partyHeroes: [0, 1],
-            adventureLogs: []
+            adventureLogs: [],
+            // --- Campaña v1.2 (datos y estado nuevos) ---
+            seed: 20261205,          // semilla de la campaña: misma semilla, misma expedición
+            escaladoVida: true,      // escalar la vida de la carta por cantidad de jugadores
+            eventosAuto: false,      // los eventos se sacan a mano (mazo físico)
+            mercadoVez: 0,           // cuántas veces se renovó el mercado
+            misionJefe: '',          // jefe de la misión (nombre de la carta 'Jefe')
+            plan: null,              // plan de expedición (sala/pasillo) en curso
+            planIndex: 0,            // índice del próximo slot del plan
+            inventario: [],          // ítems comprados en el Mercado
+            equipamiento: {},        // { <indiceHeroe>: { equipo: [nombres], habilidades: [nombres] } }
+            botinesUsados: [],       // hallazgos ya registrados (anti-repetición)
+            bonusDefensa: 0,         // defensa extra otorgada por el mobiliario
+            bonusAtaque: 0,          // ataque extra otorgado por el mobiliario
+            mercado: null,           // rotación vigente del Mercado
+            catalogIssues: [],        // problemas detectados al leer el catálogo de cartas
+            catalogoFuente: ''        // "respaldo" si no se pudo leer el JSON
         };
 
         function addAdventureLog(icon, title, desc) {
@@ -1410,7 +1496,8 @@
         function renderEventosAuto() {
             const btn = document.getElementById('toggleEventosAuto');
             if (!btn) return;
-            const on = appState.eventosAuto !== false;
+            // Por defecto APAGADO: los eventos salen del mazo físico (S10).
+            const on = appState.eventosAuto === true;
             btn.textContent = on ? 'ACTIVOS' : 'APAGADOS';
             btn.className = on
                 ? 'px-3 py-1 rounded text-[10px] font-bold border bg-emerald-950/50 text-emerald-300 border-emerald-800'
@@ -1479,7 +1566,7 @@
         // Disparador de eventos automático al pisar o descubrir loseta.
         // Con juego fisico hay que apagarlo en Ajustes: los eventos salen del mazo real.
         function triggerAutomaticDungeonEvent() {
-            if (appState.eventosAuto === false) return;   // apagado para pruebas con tablero
+            if (appState.eventosAuto !== true) return;   // apagado por defecto: el mazo físico manda
             if (Math.random() > 0.35) return;             // 35% al entrar a una loseta nueva
             if (!eventosDisponibles().length) return;
             const ev = sortearEvento();
@@ -1566,7 +1653,7 @@
             { found: "Mesa Alquímica", desc: "Pociones listas: +20 HP y frasco útil.", gold: 25 },
             { found: "Sarcófago de Piedra", desc: "Reliquia funeraria con 40 de oro.", gold: 40 },
             { found: "Altar Oscuro", desc: "Símbolos oscuros aumentan la tensión (+1 Peligro, +30 Oro).", danger: 1, gold: 30 },
-            { found: "Armero en Ruinas", desc: "Escudo abollado pero funcional (+1 Defensa táctica).", gold: 15 }
+            { found: "Armero en Ruinas", desc: "Escudo abollado pero funcional (+5 Defensa táctica).", gold: 15, def: 5 }
         ];
 
         function getFullEntities() {
@@ -1781,9 +1868,43 @@
             return changed;
         }
 
+        // --- MIGRACIÓN v8 -> v9 ---
+        // Los enemigos guardados antes de la v1.2 no tenían cuadrilla: se convierte
+        // el grupo viejo en copias individuales con su vida repartida.
+        function migrarTokensEnemigos() {
+            let migrados = 0;
+            (appState.grid || []).forEach(cell => {
+                const toks = cell && cell.tokens;
+                if (!toks || !toks.enemy || !toks.enemyData) return;
+                if (toks.enemyGroup && toks.enemyGroup.length) return;
+                const ed = toks.enemyData;
+                const atq = String(ed.atq || '');
+                const partes = atq.split('-');
+                const dmgMin = Number(partes[0]) || 0;
+                const dmgMax = Number(partes[1] || partes[0]) || 0;
+                const vida = Number(ed.vidaCarta != null ? ed.vidaCarta : ed.baseHp) || 0;
+                const copias = KB.spawnCopias({
+                    nombre: ed.name,
+                    cantidad: ed.copies || 1,
+                    vida: vida,
+                    dmgMin: dmgMin,
+                    dmgMax: dmgMax,
+                    defensa: ed.def,
+                    imagen: ed.img
+                }, { prefijo: 'mig' });
+                const vidaTotal = Number(ed.currentHp != null ? ed.currentHp : ed.maxHp) || 0;
+                const porCopia = copias.length ? Math.max(1, Math.round(vidaTotal / copias.length)) : vidaTotal;
+                copias.forEach(c => { c.vida = porCopia; c.vidaMax = porCopia; });
+                toks.enemyGroup = copias;
+                ed.enemyGroup = copias;
+                migrados++;
+            });
+            return migrados;
+        }
+
         function loadFromLocalStorage() {
             try {
-                const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('kikin_battles_hub_v7') || localStorage.getItem('kikin_battles_hub_v6') || localStorage.getItem('kikin_battles_hub_v5') || localStorage.getItem('kikin_battles_hub_v4');
+                const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(STORAGE_KEY_LEGADO) || localStorage.getItem('kikin_battles_hub_v7') || localStorage.getItem('kikin_battles_hub_v6') || localStorage.getItem('kikin_battles_hub_v5') || localStorage.getItem('kikin_battles_hub_v4');
                 if (raw) {
                     const parsed = JSON.parse(raw);
                     appState = { ...appState, ...parsed };
@@ -1930,81 +2051,86 @@
             return party.includes(5);
         }
 
-        function getRandomEnemyForTile(isRoom16) {
-            const poolNames = isRoom16 ? BOSS_ENEMIES : MINION_ENEMIES;
-            const poolCats = isRoom16 ? BOSS_CATEGORIES : MINION_CATEGORIES;
-            const allEnemies = appState.customEntities ? appState.customEntities.filter(e => e.type === 'Enemigo') : [];
-            // Selección por Categoría del Excel; fallback por nombre para enemigos propios sin categoría.
-            let matching = allEnemies.filter(e => {
-                const byCat = e.category ? poolCats.includes(e.category) : false;
-                const byName = poolNames.some(p => e.name.toLowerCase().includes(p.toLowerCase()));
-                return byCat || byName;
+        // --- Enemigos: la carta manda (S3) y las cuadrillas son copias individuales (S6) ---
+        // Ya NO se parsea el string 'stats' con regex ni se inventan defaults:
+        // todo sale del catálogo (cards_metadata.json, generado desde el Excel).
+        function getEnemyEntities() {
+            const todas = appState.customEntities ? appState.customEntities.filter(e => e.type === 'Enemigo') : [];
+            return todas.filter(e => !e.incompleto && KB.esEnemigoUsable(e));
+        }
+
+        function getRandomEnemyForTile(slot) {
+            const rng = KB.createRng((appState.seed || 0) + '|' + (appState.planIndex || 0) + '|' + (appState.grid || []).filter(c => c.revealed).length);
+            const enemigos = getEnemyEntities();
+            // Sin datos utilizables: NO se inventa un enemigo. Se avisa y la loseta queda sin enemigo.
+            if (!enemigos.length) return null;
+
+            const usados = (appState.grid || []).reduce((acc, c) => {
+                if (c.revealed && c.tokens && c.tokens.enemyGroup) {
+                    c.tokens.enemyGroup.forEach(g => acc.push(g.nombre));
+                }
+                return acc;
+            }, []);
+
+            const eleccion = KB.selectEnemigoParaSlot({
+                slot: slot || { tipo: 'pasillo' },
+                enemigos: enemigos,
+                rng: rng,
+                usados: usados,
+                jefeMision: appState.misionJefe || null
+            });
+            if (!eleccion) return null;
+
+            const e = eleccion.enemigo;
+            const copias = KB.spawnCopias({
+                nombre: e.name,
+                cantidad: e.copies,
+                vida: e.vida,
+                dmgMin: e.dmgMin,
+                dmgMax: e.dmgMax,
+                defensa: e.defensa,
+                imagen: e.img
+            }, { prefijo: 'c' + (appState.planIndex || 0) });
+
+            // Vida en mesa: la de la carta, escalada por jugadores (el delta queda visible).
+            const vidaMesa = KB.escalarVida(e.vida, appState.players, appState.escaladoVida);
+            copias.forEach(c => {
+                c.vida = vidaMesa;
+                c.vidaMax = vidaMesa;
+                c.vidaCarta = e.vida;
             });
 
-            // Regla estricta: si es pasillo, jamás permitir que se cuele un Jefe
-            if (!isRoom16) {
-                matching = matching.filter(e => !e.category || !BOSS_CATEGORIES.includes(e.category));
-                matching = matching.filter(e => !BOSS_ENEMIES.some(b => e.name.toLowerCase().includes(b.toLowerCase())));
-            }
-
-            // Regla semi-héroe: Huggy Kissy no puede aparecer como enemigo si Huggy Guardián ya está en mesa como héroe
-            if (isHuggyInParty()) {
-                matching = matching.filter(e => !e.name.toLowerCase().includes('huggy kissy'));
-            }
-
-            // Evitar repetir el mismo enemigo si hay otros esbirros disponibles en el mazo
-            const activeEnemyNames = (appState.grid || [])
-                .filter(c => c.revealed && c.tokens && c.tokens.enemy && c.tokens.enemyData)
-                .map(c => c.tokens.enemyData.name.toLowerCase());
-
-            const unspawned = matching.filter(e => !activeEnemyNames.includes(e.name.toLowerCase()));
-            const poolToPick = unspawned.length > 0 ? unspawned : matching;
-
-            const candidate = poolToPick.length > 0
-                ? poolToPick[Math.floor(Math.random() * poolToPick.length)]
-                : (isRoom16 ? { name: 'Cthulhu', stats: 'Vida: 125 | Atq: 28-36 | Def: 4', img: './imagenes/Cartas/ene-cthulhu.webp' } : { name: 'Espectro', stats: 'Vida: 22 | Atq: 15-21 | Def: 2', img: './imagenes/Cartas/ene-espectro.webp' });
-
-            // Extraer vida base de las estadísticas con regex
-            let baseHp = 80;
-            const hpMatch = (candidate.stats || '').match(/Vida:\s*(\d+)/i);
-            if (hpMatch) baseHp = parseInt(hpMatch[1]);
-
-            // Extraer Ataque y Defensa
-            const atqMatch = (candidate.stats || '').match(/Atq:\s*([^|]+)/i);
-            const defMatch = (candidate.stats || '').match(/Def:\s*(\d+)/i);
-            const atqStr = atqMatch ? atqMatch[1].trim() : '15-25';
-            const defVal = defMatch ? parseInt(defMatch[1]) : 1;
-
-            // Escalar vida por cantidad de jugadores (1 a 6)
-            // Fórmula amigable para niños: +25 HP por cada jugador adicional después del primero
-            const playerCount = appState.players || 2;
-            const maxHp = baseHp + (playerCount - 1) * 25;
-
+            const atq = (e.dmgMin === e.dmgMax) ? String(e.dmgMin) : e.dmgMin + '-' + e.dmgMax;
             return {
-                name: candidate.name,
-                img: candidate.img || './imagenes/Cartas/ene-espectro.webp',
-                baseHp: baseHp,
-                currentHp: maxHp,
-                maxHp: maxHp,
-                atq: atqStr,
-                def: defVal,
-                isBoss: isRoom16,
-                // Ficha extendida (Excel): categoría, cantidad de cartas, energía, movimiento y reglas especiales.
-                category: candidate.category || '',
-                copies: candidate.copies != null ? candidate.copies : null,
-                energy: candidate.energy != null ? candidate.energy : null,
-                move: candidate.move != null ? candidate.move : null,
-                attack: candidate.attack != null ? candidate.attack : null,
-                attackType: candidate.attackType || '',
-                atkMod: candidate.atkMod || '',
-                defMod: candidate.defMod || '',
-                defRating: candidate.defRating != null ? candidate.defRating : null,
-                energyCost: candidate.energyCost != null ? candidate.energyCost : null,
-                effect: candidate.effect || ''
+                name: e.name,
+                img: e.img || '',
+                baseHp: e.vida,
+                currentHp: vidaMesa,
+                maxHp: vidaMesa,
+                vidaCarta: e.vida,
+                atq: atq,
+                dmgMin: e.dmgMin,
+                dmgMax: e.dmgMax,
+                def: e.defensa,
+                isBoss: !!(eleccion.forzado || (slot && slot.esTrono)),
+                // Ficha extendida (Excel): categoría, cantidad, energía, movimiento y reglas.
+                category: e.category || '',
+                copies: e.copies != null ? e.copies : 1,
+                energy: e.energy != null ? e.energy : null,
+                move: e.move != null ? e.move : null,
+                attack: e.attack != null ? e.attack : null,
+                attackType: e.attackType || '',
+                atkMod: e.atkMod || '',
+                defMod: e.defMod || '',
+                defRating: e.defRating != null ? e.defRating : null,
+                energyCost: e.energyCost != null ? e.energyCost : null,
+                effect: e.effect || '',
+                // Cuadrilla: una ficha por copia, con vida propia.
+                enemyGroup: copias
             };
         }
 
-        function getRandomTrapRequirement() {
+        function getRandomTrapRequirement(rng) {
             // Trampas con requisito de Daño Mínimo (sin tiradas complejas de agilidad para niños)
             const trapTypes = [
                 { name: 'Trampa de Fosos con Estacas', reqDamage: 12, penalty: 'Daño 15 al héroe y +1 Peligro', gold: 10 },
@@ -2012,24 +2138,28 @@
                 { name: 'Mecanismo de Ballesta Oculta', reqDamage: 20, penalty: 'Disparo de flecha: Daño 25 y +1 Peligro', gold: 20 },
                 { name: 'Péndulo de Cuchillas Giratorias', reqDamage: 24, penalty: 'Daño de área 20 y +2 Peligro', gold: 30 }
             ];
+            if (rng) return rng.pick(trapTypes);
             return trapTypes[Math.floor(Math.random() * trapTypes.length)];
         }
 
-        function generateRandomTileTokens(isRoom16) {
+        function generateRandomTileTokens(slot, esSala, semillaExtra) {
+            const rng = KB.createRng((appState.seed || 0) + '|' + (semillaExtra || 0));
             let hasEnemy = false;
             let hasTrap = false;
             let hasTreasure = false;
             let hasFurniture = false;
+            const esTrono = !!(slot && slot.esTrono);
 
-            if (isRoom16) {
-                // En Sala Plegable 16x16: 90% Jefe / Guardián de sala, trampas, cofres y mobiliario
-                hasEnemy = Math.random() < 0.90;
-                hasTrap = Math.random() < 0.50;
-                hasTreasure = Math.random() < 0.90;
-                hasFurniture = Math.random() < 0.80;
+            if (esSala) {
+                // En Sala Plegable 16x16: 90% enemigo, trampas, cofres y mobiliario.
+                // La sala del trono SIEMPRE trae al jefe de la misión.
+                hasEnemy = esTrono ? true : rng.chance(0.90);
+                hasTrap = rng.chance(0.50);
+                hasTreasure = rng.chance(0.90);
+                hasFurniture = rng.chance(0.80);
             } else {
                 // En Pasillos / Giros / Cruces (8x8): Regla D6 (2/6 Esbirro, 2/6 Trampa, 2/6 Despejado)
-                const roll = Math.floor(Math.random() * 6) + 1;
+                const roll = rng.int(1, 6);
                 if (roll === 1 || roll === 2) {
                     hasEnemy = true;
                 } else if (roll === 3 || roll === 4) {
@@ -2037,17 +2167,70 @@
                 }
             }
 
-            const enemyData = hasEnemy ? getRandomEnemyForTile(isRoom16) : null;
-            const trapData = hasTrap ? getRandomTrapRequirement() : null;
+            const enemyData = hasEnemy ? getRandomEnemyForTile(slot) : null;
+            if (hasEnemy && !enemyData) {
+                addAdventureLog('⚠️', 'Sin enemigo disponible', 'No hay cartas de enemigo con datos completos en el catálogo: la loseta queda sin enemigo.');
+            }
+            const trapData = hasTrap ? getRandomTrapRequirement(rng) : null;
 
             return {
-                enemy: hasEnemy,
+                enemy: !!enemyData,
                 trap: hasTrap,
                 treasure: hasTreasure,
                 furniture: hasFurniture,
                 enemyData: enemyData,
+                enemyGroup: enemyData ? enemyData.enemyGroup : [],
                 trapData: trapData
             };
+        }
+
+        // --- CATÁLOGO DE CARTAS (Excel -> cards_metadata.json) ---
+        // El Excel es la fuente de verdad de enemigos, equipo, habilidades y misiones.
+        // Si el JSON no se puede leer, la app sigue con el respaldo embebido y lo avisa:
+        // nunca inventa datos ni los completa con valores por defecto.
+        function aplicarCatalogoDeCartas(catalogo) {
+            if (!catalogo || !catalogo.enemigos || !catalogo.enemigos.length) {
+                appState.catalogoFuente = 'respaldo embebido';
+                appState.catalogIssues = (catalogo && catalogo.issues) ? catalogo.issues : [];
+                console.warn('Catálogo de cartas no disponible: se usan los datos de respaldo.');
+                renderAvisosCatalogo();
+                return;
+            }
+            KBCatalogo.aplicarCatalogo(appState, catalogo);
+            appState.catalogoFuente = (catalogo.meta && catalogo.meta.fuente) ? catalogo.meta.fuente : 'cards_metadata.json';
+            appState.catalogIssues = catalogo.issues || [];
+            if (!appState.plan || !appState.plan.length) reiniciarPlanExpedicion();
+            renderAvisosCatalogo();
+        }
+
+        // Avisos visibles del catálogo: cartas incompletas que quedaron fuera del sorteo.
+        function renderAvisosCatalogo() {
+            const cont = document.getElementById('catalogoAvisos');
+            if (!cont) return;
+            const issues = appState.catalogIssues || [];
+            if (!issues.length) {
+                cont.innerHTML = '';
+                cont.classList.add('hidden');
+                return;
+            }
+            cont.classList.remove('hidden');
+            cont.innerHTML = `
+                <div class="p-2 rounded bg-amber-950/40 border border-amber-800/70">
+                    <div class="text-[11px] font-bold text-amber-300">⚠️ ${issues.length} aviso(s) del catálogo de cartas</div>
+                    <div class="text-[10px] text-amber-200/80 mt-0.5">Fuente: ${appState.catalogoFuente || 'sin catálogo'}. Las cartas sin datos de combate quedan fuera del sorteo.</div>
+                    <ul class="text-[10px] text-amber-200/90 mt-1 space-y-0.5">
+                        ${issues.slice(0, 6).map(i => `<li>• <strong>${i.nombre || '-'}</strong>: ${i.mensaje || ''}</li>`).join('')}
+                    </ul>
+                </div>
+            `;
+        }
+
+        function misionesCatalogo() {
+            return (appState.misiones && appState.misiones.length) ? appState.misiones : GAME_MISSIONS;
+        }
+
+        function eventosCatalogo() {
+            return (appState.eventos && appState.eventos.length) ? appState.eventos : GAME_EVENTS;
         }
 
         // --- 4. CONTADORES GLOBALES (AP, PELIGRO, ORO & ESTADÍSTICAS) ---
@@ -2087,17 +2270,22 @@
                 <div class="bg-[#12121a] border border-indigo-700 rounded-xl p-5 max-w-sm w-full mx-4 shadow-2xl">
                     <h3 class="text-white font-bold text-base mb-1">¿Qué héroe se une?</h3>
                     <p class="text-[11px] text-slate-400 mb-4">Elegí el héroe que entra en la partida como jugador ${targetCount}.</p>
+                    ${appState.gameMode === 'competitive' ? `<div class="text-[11px] text-amber-300 mb-2">Puntos de despliegue: <strong>${puntosDeDespliegueUsados()} / ${presupuestoDeJugador()}</strong> pts</div>` : ''}
                     <div id="hero-picker-list" class="flex flex-col gap-2 max-h-64 overflow-y-auto">
-                        ${available.map(x => `
-                            <button onclick="confirmHeroPick(${x.idx}, ${targetCount})" 
-                                class="flex items-center gap-3 p-2 rounded-lg bg-[#1a1a28] border border-[#2a2a40] hover:border-indigo-500 hover:bg-[#1f1f30] transition text-left">
+                        ${available.map(x => {
+                            const costo = costoDeHeroe(x.idx);
+                            const alcanza = puedeAnadirHeroe(x.idx);
+                            return `
+                            <button onclick="confirmHeroPick(${x.idx}, ${targetCount})" ${alcanza ? '' : 'disabled'}
+                                class="flex items-center gap-3 p-2 rounded-lg border transition text-left ${alcanza ? 'bg-[#1a1a28] border-[#2a2a40] hover:border-indigo-500 hover:bg-[#1f1f30]' : 'bg-[#12121a] border-[#2a2a38] opacity-45'}">
                                 <img src="${x.hero.img}" class="w-9 h-11 object-contain bg-black rounded border border-indigo-900/60 shrink-0">
                                 <div>
                                     <div class="text-white text-sm font-bold">${x.hero.name}</div>
                                     <div class="text-[10px] text-slate-400">${x.hero.stats}</div>
+                                    ${appState.gameMode === 'competitive' ? `<div class="text-[10px] ${alcanza ? 'text-amber-300' : 'text-rose-400'}">Despliegue: ${costo} pts${alcanza ? '' : ' · no alcanza'}</div>` : ''}
                                 </div>
                             </button>
-                        `).join('')}
+                        `;}).join('')}
                     </div>
                     <button onclick="document.getElementById('hero-picker-overlay').remove()" 
                         class="mt-4 w-full py-2 rounded-lg bg-[#1c1c24] text-slate-400 text-sm hover:bg-[#2a2a38] transition">
@@ -2111,6 +2299,12 @@
         function confirmHeroPick(heroIdx, targetCount) {
             const overlay = document.getElementById('hero-picker-overlay');
             if (overlay) overlay.remove();
+
+            if (appState.gameMode === 'competitive' && !puedeAnadirHeroe(heroIdx)) {
+                alert('No alcanzan los puntos de despliegue: te quedás en ' + presupuestoDeJugador() + ' pts.');
+                showHeroPickerModal(targetCount);
+                return;
+            }
 
             if (!appState.partyHeroes || appState.partyHeroes.length === 0) {
                 appState.partyHeroes = Array.from({ length: appState.players || 2 }, (_, i) => i);
@@ -2128,23 +2322,36 @@
 
         function adjustGold(delta) {
             appState.gold = Math.max(0, (appState.gold || 0) + delta);
-            const el = document.getElementById('global-gold-val');
-            if (el) el.textContent = appState.gold;
+            actualizarHud();
             saveToLocalStorage();
         }
 
         function adjustAP(delta) {
             appState.ap = Math.max(0, appState.ap + delta);
-            const el = document.getElementById('global-ap-val');
-            if (el) el.textContent = appState.ap;
+            actualizarHud();
             saveToLocalStorage();
         }
 
         function adjustDanger(delta) {
             appState.danger = Math.max(0, appState.danger + delta);
-            const el = document.getElementById('global-danger-val');
-            if (el) el.textContent = appState.danger;
+            actualizarHud();
             saveToLocalStorage();
+        }
+
+        // Refresca el HUD de campaña: contadores con etiqueta y nivel de peligro.
+        function actualizarHud() {
+            const elGold = document.getElementById('global-gold-val');
+            if (elGold) elGold.textContent = appState.gold || 0;
+            const elAp = document.getElementById('global-ap-val');
+            if (elAp) elAp.textContent = appState.ap;
+            const elDanger = document.getElementById('global-danger-val');
+            if (elDanger) elDanger.textContent = appState.danger;
+            const elNivel = document.getElementById('global-danger-level');
+            if (elNivel) elNivel.textContent = KB.nivelPeligro(appState.danger);
+            const elPlayers = document.getElementById('global-players-val');
+            if (elPlayers) elPlayers.textContent = appState.players || 2;
+            const statGold = document.getElementById('stat-gold');
+            if (statGold) statGold.textContent = appState.gold || 0;
         }
 
         function setRoomEnv(env) {
@@ -2271,7 +2478,13 @@
                     ? appState.partyHeroes
                     : Array.from({ length: totalPlayers }, (_, i) => i);
                 const activeParty = partyIndices.map(i => LOCKED_HEROES[i]).filter(Boolean);
-                heroesList.innerHTML = activeParty.map((h, idx) => `
+                heroesList.innerHTML = activeParty.map((h, idx) => {
+                    // Estadísticas efectivas: carta + equipo equipado + mobiliario (S3, S5, S7).
+                    const st = statsDeHeroe(partyIndices[idx]) || { def: 0, atq: '0', vida: 0, bonoDef: 0, bonoAtq: 0 };
+                    const extras = [];
+                    if (st.bonoDef) extras.push(`+${st.bonoDef} def`);
+                    if (st.bonoAtq) extras.push(`+${st.bonoAtq} atq`);
+                    return `
                     <div class="p-2 rounded bg-[#16161f] border border-[#2a2a38] flex items-center gap-2">
                         <img src="${h.img}" class="w-9 h-11 rounded object-contain bg-black border border-indigo-900/70 shrink-0">
                         <div class="flex-1 overflow-hidden">
@@ -2280,9 +2493,10 @@
                                 <span class="text-[9px] text-indigo-400 font-bold">P${idx + 1}</span>
                             </div>
                             <div class="text-[10px] text-[#9a9690] truncate">${h.stats}</div>
+                            <div class="text-[9px] text-emerald-300/90 truncate">Def ${st.def}${extras.length ? ' · ' + extras.join(' · ') : ''}</div>
                         </div>
                     </div>
-                `).join('');
+                `;}).join('');
             }
 
             // 2. Barra Derecha: Amenazas / Enemigos activos en las celdas
@@ -2302,12 +2516,15 @@
                     enemiesList.innerHTML = activeCells.map(c => {
                         const ed = c.tokens.enemyData;
                         const pct = Math.round((ed.currentHp / ed.maxHp) * 100);
+                        const grupo = c.tokens.enemyGroup || [];
+                        const vivos = grupo.filter(x => x.alive !== false).length;
+                        const etiquetaGrupo = grupo.length > 1 ? ` <span class="text-amber-300 font-bold">(x${vivos}/${grupo.length})</span>` : '';
                         return `
                             <div class="p-2 rounded bg-[#181216] border border-rose-950/80 flex items-center gap-2 hover:border-rose-700 transition cursor-pointer" onclick="openCellModal(${c.row}, ${c.col})" title="Tocar para combatir">
                                 <img src="${ed.img || './imagenes/Cartas/ene-espectro.webp'}" class="w-8 h-10 rounded object-contain bg-black border border-rose-900 shrink-0">
                                 <div class="flex-1 overflow-hidden space-y-0.5">
                                     <div class="flex items-center justify-between">
-                                        <span class="font-bold text-white text-[11px] truncate">${ed.name} ${ed.isBoss ? '👑' : ''}</span>
+                                        <span class="font-bold text-white text-[11px] truncate">${ed.name} ${ed.isBoss ? '👑' : ''}${etiquetaGrupo}</span>
                                         <span class="text-[9px] text-[#c9a227] font-mono">(${c.row},${c.col})</span>
                                     </div>
                                     <div class="text-[9px] text-[#9a9690]">Atq: ${ed.atq} | Def: ${ed.def}</div>
@@ -2366,13 +2583,21 @@
                     cellDiv.className = "relative border border-[#2a2a38]/80 cursor-pointer overflow-hidden flex items-center justify-center select-none active:brightness-125 transition " + (is2x2 ? "z-10 shadow-lg ring-1 ring-[#c9a227]/40" : "");
 
                     let imgHtml = '';
-                    let resolvedImg = sanitizeImagePath(cell.tileImg);
-                    if (!resolvedImg && cell.tileName) {
-                        const catalogEntry = appState.tiles.find(t => t.name === cell.tileName);
-                        if (catalogEntry && catalogEntry.img) {
-                            resolvedImg = sanitizeImagePath(catalogEntry.img);
-                            cell.tileImg = resolvedImg;
-                        }
+                    // La imagen se resuelve POR NOMBRE contra el catálogo vigente: el path
+                    // guardado en la celda puede ser viejo (o de otra ambientación) y antes
+                    // ganaba siempre sobre el catálogo, que era lo que hacía aparecer arte
+                    // de interior en el exterior (S1).
+                    const catalogEntry = cell.tileName ? appState.tiles.find(t => t.name === cell.tileName) : null;
+                    let resolvedImg = '';
+                    if (catalogEntry && catalogEntry.img) {
+                        resolvedImg = sanitizeImagePath(catalogEntry.img);
+                    } else if (cell.tileImg && String(cell.tileImg).indexOf('data:') === 0) {
+                        resolvedImg = cell.tileImg;   // arte propio subido por el DM
+                    } else if (cell.tileImg) {
+                        resolvedImg = sanitizeImagePath(cell.tileImg);
+                    }
+                    if (resolvedImg && resolvedImg !== sanitizeImagePath(cell.tileImg)) {
+                        cell.tileImg = resolvedImg;   // se sincroniza con el catálogo
                     }
                     const imgSrc = resolvedImg;
                     if (imgSrc) {
@@ -3024,6 +3249,62 @@
             return valid;
         }
 
+        // --- PLAN DE EXPEDICIÓN (S8) ---
+        // El orden de la mazmorra sale de un plan, no de un sorteo por loseta:
+        // sala, pasillo, sala, pasillo... La última sala del plan es la sala del
+        // trono y siempre trae al jefe de la misión (S9).
+        function reiniciarPlanExpedicion() {
+            appState.plan = KB.buildExpeditionPlan({ salas: 5 });
+            appState.planIndex = 0;
+            return appState.plan;
+        }
+
+        function siguienteSlotDelPlan() {
+            if (!appState.plan || !appState.plan.length) reiniciarPlanExpedicion();
+            while (appState.planIndex < appState.plan.length) {
+                const slot = appState.plan[appState.planIndex];
+                if (!slot.completado) return slot;
+                appState.planIndex++;
+            }
+            return null;
+        }
+
+        function marcarSlotDelPlan(slot, fueSala) {
+            if (!slot) return;
+            slot.completado = true;
+            if (fueSala) {
+                appState.corridorsSinceLastRoom = 0;
+                appState._roomThreshold = null;
+            } else {
+                appState.corridorsSinceLastRoom = (appState.corridorsSinceLastRoom || 0) + 1;
+            }
+            appState.planIndex = Math.max(appState.planIndex, slot.index + 1);
+        }
+
+        // Elige la sala 16x16 del plan: en orden progresivo, sin repetir, y la sala
+        // del trono reservada para el último slot (nunca se usa como sala común).
+        function elegirSalaDelPlan(salas, slot) {
+            if (!salas || !salas.length) return null;
+            const usadas = (appState.grid || [])
+                .filter(c => c.revealed && !c.isRoomChild && c.size === '16x16')
+                .map(c => c.tileName);
+            const esTrono = (slot && slot.esTrono);
+            let candidatas;
+            if (esTrono) {
+                // La sala del trono: la del catálogo que toca (Trono en mazmorra, Muelle afuera).
+                candidatas = salas.filter(t => /trono|muelle/i.test(t.name));
+                if (!candidatas.length) candidatas = salas.filter(t => usadas.indexOf(t.name) < 0);
+                if (!candidatas.length) candidatas = salas.slice();
+                return candidatas[0];
+            }
+            // Salas comunes: la del trono queda reservada.
+            candidatas = salas.filter(t => usadas.indexOf(t.name) < 0 && !/trono|muelle/i.test(t.name));
+            if (!candidatas.length) candidatas = salas.filter(t => usadas.indexOf(t.name) < 0);
+            if (!candidatas.length) candidatas = salas.slice();
+            const n = (slot && slot.numeroSala) ? slot.numeroSala - 1 : 0;
+            return candidatas[Math.min(n, candidatas.length - 1)];
+        }
+
         // Descubrimiento procedural inmediato al pisar/tocar una casilla con niebla
         function discoverAndAssignRandomTile(row, col) {
             const env = appState.roomEnv || 'Caverna / Mazmorra';
@@ -3047,12 +3328,16 @@
                 return placedCount < maxCopies;
             });
 
-            // 4. Mecánica de probabilidad progresiva de Sala 16x16
-            // A mayor número de pasillos explorados sin encontrar la sala, mayor probabilidad garantizada de que aparezca
-            const revealedTilesCount = appState.grid.filter(c => c.revealed && !c.isRoomChild).length;
-            // Sala 16x16: se elige al azar entre las salas disponibles de la ambientación (cada una tiene 1 copia física).
+            // 4. Plan de expedición (S8): el orden sale del plan, no de un sorteo por loseta.
+            //    sala, pasillo, sala, pasillo... y la última sala es la del trono.
+            const slot = siguienteSlotDelPlan();
+            const quiereSala = !!(slot && slot.tipo === 'sala');
+            const rng = KB.createRng((appState.seed || 0) + '|' + row + ',' + col);
+
+            // Sala 16x16: se elige del mazo de la ambientación en orden progresivo y
+            // sin repetir; la sala del trono queda reservada para el último slot.
             const room16Pool = pool.filter(t => t.size === '16x16' || t.type.includes('16x16'));
-            const room16Def = room16Pool.length > 0 ? room16Pool[Math.floor(Math.random() * room16Pool.length)] : null;
+            const room16Def = quiereSala ? elegirSalaDelPlan(room16Pool, slot) : null;
 
             let chosen = null;
             let finalRow = row;
@@ -3085,19 +3370,13 @@
                     }
                 }
 
-                // Garantizar la Sala 16x16: lógica de "cada 2-3 pasillos debe aparecer una sala"
-                // corridorsSinceLastRoom se incrementa en cada pasillo y se resetea al colocar una sala
-                const corridors = appState.corridorsSinceLastRoom || 0;
-                // Umbral aleatorio entre 2 y 3: a veces aparece al 2do pasillo, siempre al 3ro
-                const roomThreshold = appState._roomThreshold || (Math.random() < 0.5 ? 2 : 3);
-                appState._roomThreshold = roomThreshold;
-                // Probabilidad: forzada al llegar al umbral, 70% antes, 30% al primer pasillo
-                const roomChance = corridors >= roomThreshold ? 1.0 : (corridors >= 1 ? 0.70 : 0.30);
-                // Gate: solo necesita espacio físico (validRoomOrigins). El viablePlacements es best-effort
-                // para elegir el mejor anclaje, pero no bloquea la sala si no hay match perfecto de puertas.
+                // El plan manda: si el slot es una sala, se coloca. Ya no existe el
+                // sorteo de "roomChance" (por eso salían más salas que pasillos).
+                // Gate: sólo necesita espacio físico (validRoomOrigins). El viablePlacements
+                // es best-effort para elegir el mejor anclaje, pero no bloquea la sala.
                 const gatingPool = viablePlacements.length > 0 ? viablePlacements : validRoomOrigins.map(o => ({ orig: o, rot: 0 }));
-                if (gatingPool.length > 0 && Math.random() < roomChance) {
-                    const pick = gatingPool[Math.floor(Math.random() * gatingPool.length)];
+                if (gatingPool.length > 0) {
+                    const pick = gatingPool[rng.int(0, gatingPool.length - 1)];
                     chosen = room16Def;
                     finalRow = pick.orig.r;
                     finalCol = pick.orig.c;
@@ -3115,12 +3394,20 @@
                     if (branching.length > 0) hallwayPool = branching;
                 }
 
-                chosen = hallwayPool.length > 0 ? hallwayPool[Math.floor(Math.random() * hallwayPool.length)] : pool[0];
-            }
+                chosen = hallwayPool.length > 0 ? hallwayPool[rng.int(0, hallwayPool.length - 1)] : null;
 
-            // Respaldo de seguridad si el mazo se agotara
-            if (!chosen) {
-                chosen = { type: 'Pasillo (8x8)', size: '8x8', name: 'Pasillo Interior Central', img: './imagenes/Tiles/Pasillo interior x2.webp', doors: ['N', 'S'] };
+                // Si el mazo de esta ambientación se agotó, NO se coloca una loseta de
+                // otra ambientación (era lo que hacía aparecer arte de interior en el
+                // exterior): se avisa y la casilla queda sin revelar.
+                if (!chosen) {
+                    addAdventureLog('⚠️', 'Sin losetas disponibles', `No quedan losetas de "${env}" en el catálogo. Revisá el catálogo de tiles (Ajustes → Sincronizar Catálogo).`);
+                    renderTabletopMatrix();
+                    saveToLocalStorage();
+                    return;
+                }
+                // El slot de sala que no se pudo cumplir degrada a pasillo: así nunca
+                // quedan dos salas seguidas.
+                if (slot && slot.tipo === 'sala') slot.degradadoAPasillo = true;
             }
 
             // 4. Calcular rotación óptima para conectar con la puerta de entrada
@@ -3149,11 +3436,12 @@
                 autoRot = getBestRotationForTile(chosen.doors || ['N', 'S'], incomingDirs);
             }
 
-            placeRevealedTileOnCell(finalRow, finalCol, chosen, autoRot);
-            triggerAutomaticDungeonEvent();
+            placeRevealedTileOnCell(finalRow, finalCol, chosen, autoRot, slot);
+            // Los eventos NO se sortean solos (S10): el DM los saca a mano con
+            // 🎴 Evento o "Generar Evento" en la consola.
         }
 
-        function placeRevealedTileOnCell(row, col, tileToPlace, forcedRotation) {
+        function placeRevealedTileOnCell(row, col, tileToPlace, forcedRotation, slot) {
             let targetCell = appState.grid.find(c => c.row === row && c.col === col);
             if (!targetCell) return;
 
@@ -3161,7 +3449,7 @@
             if (!tile) return;
 
             const is16 = tile.size === '16x16' || tile.type.includes('16x16');
-            const randomTokens = generateRandomTileTokens(is16);
+            const randomTokens = generateRandomTileTokens(slot, is16, row + ',' + col);
             
             let rot = 0;
             if (forcedRotation !== undefined) {
@@ -3186,13 +3474,8 @@
             }
 
             appState.exploredRooms = (appState.exploredRooms || 0) + 1;
-            // Track corridors-since-last-room for sala probability logic
-            if (is16) {
-                appState.corridorsSinceLastRoom = 0;
-                appState._roomThreshold = null; // reset threshold so next cycle picks a new one
-            } else {
-                appState.corridorsSinceLastRoom = (appState.corridorsSinceLastRoom || 0) + 1;
-            }
+            // El plan de expedición avanza con cada loseta revelada (S8).
+            marcarSlotDelPlan(slot, is16);
             renderTabletopMatrix();
             saveToLocalStorage();
 
@@ -3419,17 +3702,73 @@
             document.getElementById('cell-modal').classList.remove('hidden');
         }
 
-        function damageActiveEnemy(amount) {
+        // --- Daño a una copia de la cuadrilla (S2, S3, S6) ---
+        // El daño se aplica a UNA copia: la cuadrilla desaparece sólo cuando
+        // mueren todas. Los botones salen del rango de la carta.
+        function renderEnemyCopies(toks) {
+            const cont = document.getElementById('enemy-copies-list');
+            if (!cont) return;
+            const ed = toks.enemyData;
+            const copias = (toks.enemyGroup && toks.enemyGroup.length) ? toks.enemyGroup : (ed && ed.enemyGroup) ? ed.enemyGroup : [];
+            if (!copias.length) { cont.innerHTML = ''; return; }
+            const ops = KB.quickDamageOptions({
+                dmgMin: (ed && ed.dmgMin != null) ? ed.dmgMin : copias[0].atqMin,
+                dmgMax: (ed && ed.dmgMax != null) ? ed.dmgMax : copias[0].atqMax
+            });
+            cont.innerHTML = copias.map((c, i) => {
+                const vivo = c.alive !== false;
+                const pct = vivo ? Math.round((c.vida / (c.vidaMax || 1)) * 100) : 0;
+                const botones = vivo ? ops.map(o =>
+                    `<button onclick="damageActiveEnemy(${o.cantidad}, '${c.uid}')" class="px-1 py-0.5 bg-rose-950/60 hover:bg-rose-900 border border-rose-800 rounded text-rose-200 text-[9px] font-bold" title="Daño ${o.cantidad} (salida de la carta)">${o.etiqueta}</button>`
+                ).join('') : '';
+                return `
+                    <div class="p-1.5 rounded bg-[#121216] border ${vivo ? 'border-rose-900/60' : 'border-emerald-900/60'}">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-[10px] font-bold ${vivo ? 'text-rose-300' : 'text-emerald-400'}">${vivo ? '👾' : '☠️'} Copia ${i + 1}${copias.length > 1 ? ' de ' + copias.length : ''}</span>
+                            <span class="text-[10px] font-bold ${vivo ? 'text-white' : 'text-emerald-400'}">${vivo ? c.vida + ' / ' + c.vidaMax + ' HP' : 'Derrotada'}</span>
+                        </div>
+                        ${vivo ? `<div class="w-full h-1.5 rounded-full bg-[#1c1c24] overflow-hidden mt-1"><div class="h-full bg-rose-600" style="width:${pct}%"></div></div>` : ''}
+                        ${vivo ? `<div class="flex items-center gap-1 mt-1 flex-wrap">${botones}</div>` : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function damageActiveEnemy(amount, uid) {
             if (!activeModalCell || !activeModalCell.tokens || !activeModalCell.tokens.enemy) return;
-            const ed = activeModalCell.tokens.enemyData;
+            const toks = activeModalCell.tokens;
+            const ed = toks.enemyData;
             if (!ed) return;
-            ed.currentHp = Math.max(0, ed.currentHp - amount);
-            if (ed.currentHp === 0) {
+            const copias = (toks.enemyGroup && toks.enemyGroup.length) ? toks.enemyGroup : (ed.enemyGroup || []);
+            if (!copias.length) return;
+            // Sin uid explícito: el daño va a la primera copia viva.
+            const objetivo = uid ? copias.filter(c => c.uid === uid)[0] : copias.filter(c => c.alive !== false)[0];
+            if (!objetivo || objetivo.alive === false) return;
+
+            const res = KB.aplicarDanoACopia(copias, objetivo.uid, amount);
+
+            // El resumen del grupo se recalcula con las copias vivas.
+            const vivas = copias.filter(c => c.alive !== false);
+            ed.currentHp = vivas.reduce((a, c) => a + c.vida, 0);
+            ed.maxHp = copias.reduce((a, c) => a + (c.vidaMax || 0), 0);
+
+            if (!res.grupoVivo) {
+                // Murió toda la cuadrilla: se limpia el token y entra el botín.
                 interactWithEnemy();
             } else {
                 updateRoleInteractionsUI();
+                renderActiveEnemiesDrawer();
                 saveToLocalStorage();
             }
+        }
+
+        function damageActiveEnemyInput() {
+            const input = document.getElementById('enemy-damage-input');
+            if (!input) return;
+            const n = Math.max(0, parseInt(input.value, 10) || 0);
+            if (!n) return;
+            damageActiveEnemy(n);
+            input.value = '1';
         }
 
         function updateRoleInteractionsUI() {
@@ -3464,7 +3803,7 @@
                 document.getElementById('enemy-card-effect').innerHTML =
                     (mods.length ? `<div>${mods.join(' | ')}</div>` : '') +
                     (ed.effect ? `<div><strong class="text-[#c9a227]">Efecto:</strong> ${ed.effect}</div>` : '');
-                document.getElementById('enemy-hp-text').textContent = `${ed.currentHp} / ${ed.maxHp} HP`;
+                document.getElementById('enemy-hp-text').textContent = `${ed.currentHp} / ${ed.maxHp} HP` + (ed.vidaCarta != null && ed.vidaCarta !== ed.maxHp ? ` · carta ${ed.vidaCarta}` : '');
                 
                 const pct = Math.round((ed.currentHp / ed.maxHp) * 100);
                 const hpBar = document.getElementById('enemy-hp-bar');
@@ -3473,6 +3812,7 @@
                 
                 document.getElementById('enemy-encounter-view').classList.remove('hidden');
                 document.getElementById('enemy-actions-row').classList.remove('hidden');
+                renderEnemyCopies(toks);
             } else {
                 boxEnemy.style.opacity = '0.4';
                 badgeEnemy.textContent = 'Despejado';
@@ -3482,6 +3822,8 @@
                 document.getElementById('enemy-card-effect').innerHTML = '';
                 document.getElementById('enemy-encounter-view').classList.add('hidden');
                 document.getElementById('enemy-actions-row').classList.add('hidden');
+                const copiesBox = document.getElementById('enemy-copies-list');
+                if (copiesBox) copiesBox.innerHTML = '';
             }
 
             // Trampa
@@ -3558,12 +3900,18 @@
 
         function interactWithEnemy() {
             if (!activeModalCell || !activeModalCell.tokens || !activeModalCell.tokens.enemy) return;
-            activeModalCell.tokens.enemy = false;
-            appState.defeatedEnemies = (appState.defeatedEnemies || 0) + 1;
+            const toks = activeModalCell.tokens;
+            const copias = (toks.enemyGroup && toks.enemyGroup.length) ? toks.enemyGroup : [];
+            // Se cuentan las copias ya derrotadas (la cuadrilla muere de a una).
+            const derrotadas = copias.length ? copias.filter(c => c.alive === false).length : 1;
+            toks.enemy = false;
+            toks.enemyGroup = [];
+            appState.defeatedEnemies = (appState.defeatedEnemies || 0) + derrotadas;
             const statEnemies = document.getElementById('stat-enemies');
             if (statEnemies) statEnemies.textContent = appState.defeatedEnemies;
 
-            const loot = ENEMY_LOOT_TABLE[Math.floor(Math.random() * ENEMY_LOOT_TABLE.length)];
+            const rng = KB.createRng((appState.seed || 0) + '|loot|' + appState.defeatedEnemies);
+            const loot = rng.pick(ENEMY_LOOT_TABLE);
             adjustGold(loot.gold);
             if (loot.ap) adjustAP(loot.ap);
 
@@ -3635,24 +3983,68 @@
             saveToLocalStorage();
         }
 
+        // Mobiliario: sale del catálogo (Excel) y NO se repite en la misma partida (S7).
+        function mobiliarioItems() {
+            const cat = appState.cardsCatalog;
+            if (cat && cat.mobiliario && cat.mobiliario.length) return cat.mobiliario;
+            return FURNITURE_TABLE.map(f => ({
+                name: f.found,
+                descripcion: f.desc,
+                oro: f.gold || 0,
+                ap: f.ap || 0,
+                peligro: f.danger || 0,
+                bonoDef: f.def || 0
+            }));
+        }
+
         function interactWithFurniture() {
             if (!activeModalCell || !activeModalCell.tokens || !activeModalCell.tokens.furniture) return;
             activeModalCell.tokens.furniture = false;
 
-            const item = FURNITURE_TABLE[Math.floor(Math.random() * FURNITURE_TABLE.length)];
-            adjustGold(item.gold || 0);
-            if (item.ap) adjustAP(item.ap);
-            if (item.danger) adjustDanger(item.danger);
+            const rng = KB.createRng((appState.seed || 0) + '|mobiliario|' + (appState.botinesUsados || []).length);
+            const item = KB.pickBotin(mobiliarioItems(), appState.botinesUsados, rng);
+            if (!item) {
+                addAdventureLog('💎', 'Mobiliario Registrado', 'Ya se registraron todos los mobiliarios del catálogo en esta partida.');
+                updateRoleInteractionsUI();
+                renderTabletopMatrix();
+                saveToLocalStorage();
+                return;
+            }
+
+            const nombre = item.name || item.found || '';
+            const oro = item.oro != null ? item.oro : (item.gold || 0);
+            const ap = item.ap || 0;
+            const peligro = item.peligro != null ? item.peligro : (item.danger || 0);
+            const bonoDef = item.bonoDef || item.def || 0;
+            const bonoAtq = item.bonoAtq || 0;
+
+            appState.botinesUsados = appState.botinesUsados || [];
+            appState.botinesUsados.push(nombre);
+
+            adjustGold(oro);
+            if (ap) adjustAP(ap);
+            if (peligro) adjustDanger(peligro);
+            // La defensa y el ataque del mobiliario son reales: se suman al grupo (S7).
+            if (bonoDef) appState.bonusDefensa = (appState.bonusDefensa || 0) + bonoDef;
+            if (bonoAtq) appState.bonusAtaque = (appState.bonusAtaque || 0) + bonoAtq;
+
+            const efectos = [];
+            if (oro) efectos.push(`+${oro} Oro`);
+            if (ap) efectos.push(`+${ap} AP`);
+            if (peligro) efectos.push(`+${peligro} Peligro`);
+            if (bonoDef) efectos.push(`+${bonoDef} Defensa al grupo`);
+            if (bonoAtq) efectos.push(`+${bonoAtq} Ataque al grupo`);
 
             const logBox = document.getElementById('modal-interaction-log');
             logBox.classList.remove('hidden');
             logBox.innerHTML = `
-                <div class="font-bold text-emerald-400">💎 Registro de Mobiliario: ${item.found}</div>
-                <div class="text-[11px] text-[#e8e6e3]">${item.desc} (+${item.gold} Oro)</div>
+                <div class="font-bold text-emerald-400">💎 Registro de Mobiliario: ${nombre}</div>
+                <div class="text-[11px] text-[#e8e6e3]">${item.descripcion || item.desc || ''} (${efectos.join(' · ')})</div>
             `;
-            addAdventureLog('💎', 'Mobiliario Registrado', `En (${activeModalCell.row},${activeModalCell.col}): ${item.found} (+${item.gold} Oro).`);
+            addAdventureLog('💎', 'Mobiliario Registrado', `En (${activeModalCell.row},${activeModalCell.col}): ${nombre} (${efectos.join(' · ')}).`);
             updateRoleInteractionsUI();
             renderTabletopMatrix();
+            renderFFSidebars();
             saveToLocalStorage();
         }
 
@@ -3921,7 +4313,12 @@
             const tbody = document.getElementById('tilesTableBody');
             tbody.innerHTML = appState.tiles.map((t, idx) => `
                 <tr>
-                    <td>${t.img ? `<img src="${t.img}" class="thumb cursor-pointer hover:scale-110 transition border border-[#8a7020]" onclick="openEditTileModal(${idx})" title="Tocar para editar paredes y salidas" onerror="this.src='./imagenes/Tiles/Pasillo interior x2.webp'">` : '<span style="color:var(--muted); font-size:0.75rem;">[Sala]</span>'}</td>
+                    <td>
+                        <div class="flex items-center gap-1">
+                            ${t.img ? `<img src="${t.img}" class="thumb cursor-pointer hover:scale-110 transition border border-[#8a7020]" onclick="openEditTileModal(${idx})" title="Tocar para editar paredes y salidas" onerror="console.warn('Falta imagen:', this.src); this.style.display='none'; this.nextElementSibling.classList.remove('hidden');">
+                            <span class="hidden text-amber-400 text-[9px]" title="La imagen referenciada no existe en disco">⚠️ sin imagen</span>` : '<span style="color:var(--muted); font-size:0.75rem;">[Sala]</span>'}
+                        </div>
+                    </td>
                     <td>${t.env}</td>
                     <td><span style="color:var(--accent); font-weight:600;">${t.size || '8x8'}</span> (${t.type})</td>
                     <td>
@@ -4322,6 +4719,378 @@
             URL.revokeObjectURL(url);
         }
 
+        // --- JEFE DE LA MISIÓN (S9) ---
+        // Los jefes son las cartas de categoría 'Jefe' del catálogo. El elegido aparece
+        // en la sala del trono (la quinta del plan de expedición).
+        function jefesDisponibles() {
+            const cat = appState.cardsCatalog;
+            const delCatalogo = (cat && cat.enemigos) ? cat.enemigos.filter(e => e.category === 'Jefe' && !e.incompleto) : [];
+            if (delCatalogo.length) return delCatalogo;
+            return (appState.customEntities || []).filter(e => e.type === 'Enemigo' && e.category === 'Jefe');
+        }
+
+        function renderMisionJefe() {
+            const cont = document.getElementById('misionJefeContainer');
+            if (!cont) return;
+            const jefes = jefesDisponibles();
+            if (!jefes.length) {
+                cont.innerHTML = '<div class="text-[10px] text-[#9a9690]">No hay cartas de categoría "Jefe" en el catálogo. Cargá cards_metadata.json (Ajustes → Sincronizar catálogo).</div>';
+                return;
+            }
+            cont.innerHTML = jefes.map(j => {
+                const activo = String(appState.misionJefe || '').toLowerCase() === String(j.name).toLowerCase();
+                return `
+                    <button onclick="elegirJefeMision('${escaparJs(j.name)}')" class="p-2 rounded-lg border text-left transition ${activo ? 'border-[#c9a227] bg-amber-950/40' : 'border-[#2a2a38] bg-[#121216]'}">
+                        <div class="text-[11px] font-bold ${activo ? 'text-[#c9a227]' : 'text-white'}">${j.name}</div>
+                        <div class="text-[9px] text-[#9a9690]">${j.stats || ''}</div>
+                        ${activo ? '<div class="text-[9px] text-[#c9a227] mt-0.5">✓ Objetivo principal</div>' : ''}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function elegirJefeMision(nombre) {
+            appState.misionJefe = nombre;
+            saveToLocalStorage();
+            renderMisionJefe();
+            addAdventureLog('👑', 'Jefe de misión elegido', nombre + ' es el objetivo principal: aparece en la sala del trono.');
+        }
+
+        // --- MERCADO DE CAMPAÑA (S5) ---
+        // El mercado NO inventa ítems: rota sobre las cartas de equipo y habilidad
+        // que ya están en el mazo (cards_metadata.json, generado desde el Excel).
+        const COSTO_RENOVAR_MERCADO = 10;
+
+        // Los héroes de la app y los del Excel no se llaman igual: este mapa los cruza
+        // para poder leer los slots (habilidades/equipos) y los puntos de despliegue.
+        const HEROE_EXCEL_ALIAS = {
+            'Robotex': 'Robotex',
+            'Astro Guerrero': 'Astro',
+            'Bicis Explorador': 'bicis',
+            'Gemelos Tácticos': 'gemelos',
+            'Nucis Místico': 'nucis',
+            'Huggy Guardián': 'Huggy y Kissy'
+        };
+
+        function heroesCatalogo() {
+            const cat = appState.cardsCatalog;
+            return (cat && cat.heroes) ? cat.heroes : [];
+        }
+
+        function heroeCatalogo(heroNombre) {
+            const alias = HEROE_EXCEL_ALIAS[heroNombre] || heroNombre;
+            const lista = heroesCatalogo();
+            for (let i = 0; i < lista.length; i++) {
+                if (String(lista[i].name).toLowerCase() === String(alias).toLowerCase()) return lista[i];
+            }
+            return null;
+        }
+
+        function slotsDeHeroe(heroIndex) {
+            const hero = LOCKED_HEROES[heroIndex];
+            const cat = heroeCatalogo(hero ? hero.name : '');
+            return {
+                equipo: (cat && cat.slotsEquipos != null) ? cat.slotsEquipos : 2,
+                habilidades: (cat && cat.slotsHabilidades != null) ? cat.slotsHabilidades : 2
+            };
+        }
+
+        function costoDeHeroe(heroIndex) {
+            const hero = LOCKED_HEROES[heroIndex];
+            const cat = heroeCatalogo(hero ? hero.name : '');
+            if (cat && cat.puntosDespliegue != null) return Math.round(cat.puntosDespliegue);
+            return hero ? (hero.cost || 0) : 0;
+        }
+
+        // Genera la rotación vigente del mercado (3 a 5 cartas por categoría).
+        function generarMercado() {
+            const cat = appState.cardsCatalog;
+            const equipo = (cat && cat.equipo) ? cat.equipo.filter(e => e.completo !== false) : [];
+            const habilidades = (cat && cat.habilidades) ? cat.habilidades.filter(h => h.completo !== false) : [];
+            const rng = KB.createRng((appState.seed || 0) + '|mercado|' + (appState.mercadoVez || 0));
+            appState.mercado = KB.construirRotacionMercado({ equipo: equipo, habilidades: habilidades, rng: rng, min: 3, max: 5 });
+            // No se persiste una rotación vacía: si el catálogo no cargó, se regenera
+            // en el próximo arranque en vez de quedar pegada en localStorage.
+            if (appState.mercado.equipo.length || appState.mercado.habilidades.length) {
+                saveToLocalStorage();
+            }
+            renderMarket();
+        }
+
+        function renovarMercado() {
+            if ((appState.gold || 0) < COSTO_RENOVAR_MERCADO) {
+                alert('No alcanza el oro para renovar el mercado.');
+                return;
+            }
+            adjustGold(-COSTO_RENOVAR_MERCADO);
+            appState.mercadoVez = (appState.mercadoVez || 0) + 1;
+            generarMercado();
+        }
+
+        function comprarItem(tipo, nombre) {
+            const lista = (tipo === 'equipo') ? (appState.mercado && appState.mercado.equipo) : (appState.mercado && appState.mercado.habilidades);
+            const item = (lista || []).filter(i => i.name === nombre)[0];
+            if (!item) return;
+            const precio = item.oro || 0;
+            if ((appState.gold || 0) < precio) { alert('No alcanza el oro.'); return; }
+            adjustGold(-precio);
+            appState.inventario = appState.inventario || [];
+            appState.inventario.push({
+                nombre: item.name,
+                tipo: tipo,
+                precio: precio,
+                descripcion: item.descripcion || '',
+                bonoDef: item.bonoDef || 0,
+                bonoAtq: item.bonoAtq || 0,
+                puntosDespliegue: item.puntosDespliegue || 0
+            });
+            // El ítem comprado sale de la rotación vigente.
+            generarMercado();
+            addAdventureLog('🛒', 'Compra en el Mercado', `${item.name} por ${precio} de oro.`);
+        }
+
+        function equiparItem(heroIndex, tipo, nombre) {
+            appState.equipamiento = appState.equipamiento || {};
+            const eq = appState.equipamiento[heroIndex] || {};
+            eq.equipo = eq.equipo || [];
+            eq.habilidades = eq.habilidades || [];
+            const lista = (tipo === 'equipo') ? eq.equipo : eq.habilidades;
+            const pos = lista.indexOf(nombre);
+            if (pos >= 0) {
+                lista.splice(pos, 1);
+            } else {
+                const max = (tipo === 'equipo') ? slotsDeHeroe(heroIndex).equipo : slotsDeHeroe(heroIndex).habilidades;
+                if (lista.length >= max) { alert('Ese héroe no tiene más slots libres.'); return; }
+                lista.push(nombre);
+            }
+            appState.equipamiento[heroIndex] = eq;
+            saveToLocalStorage();
+            renderMarket();
+            renderFFSidebars();
+        }
+
+        // Estadísticas efectivas del héroe: carta + equipo equipado + mobiliario (S3, S5, S7).
+        function statsDeHeroe(heroIndex) {
+            const hero = LOCKED_HEROES[heroIndex];
+            if (!hero) return null;
+            const defMatch = (hero.stats || '').match(/Def:\s*(\d+)/i);
+            const atqMatch = (hero.stats || '').match(/Atq:\s*([\d\-]+)/i);
+            const vidaMatch = (hero.stats || '').match(/Vida:\s*(\d+)/i);
+            let def = defMatch ? parseInt(defMatch[1]) : 0;
+            const atq = atqMatch ? atqMatch[1] : '0';
+            const vida = vidaMatch ? parseInt(vidaMatch[1]) : 0;
+            let bonoDef = 0;
+            let bonoAtq = 0;
+            const eq = (appState.equipamiento && appState.equipamiento[heroIndex]) || { equipo: [], habilidades: [] };
+            (appState.inventario || []).forEach(item => {
+                const equipado = (eq.equipo || []).indexOf(item.nombre) >= 0 || (eq.habilidades || []).indexOf(item.nombre) >= 0;
+                if (!equipado) return;
+                bonoDef += item.bonoDef || 0;
+                bonoAtq += item.bonoAtq || 0;
+            });
+            def += bonoDef + (appState.bonusDefensa || 0);
+            bonoAtq += (appState.bonusAtaque || 0);
+            return { def: def, atq: atq, vida: vida, bonoDef: bonoDef, bonoAtq: bonoAtq };
+        }
+
+        function escaparJs(texto) {
+            return String(texto == null ? '' : texto).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        }
+
+        function renderMarket() {
+            const contEq = document.getElementById('market-equipo');
+            const contHab = document.getElementById('market-habilidades');
+            const contInv = document.getElementById('market-inventario');
+            const contEqp = document.getElementById('market-equipamiento');
+            const aviso = document.getElementById('market-aviso');
+            if (!contEq || !contHab || !contInv || !contEqp) return;
+            const goldEl = document.getElementById('market-gold-val');
+            if (goldEl) goldEl.textContent = appState.gold || 0;
+
+            const mercado = appState.mercado || { equipo: [], habilidades: [] };
+            if (!appState.cardsCatalog) {
+                aviso.innerHTML = '⚠️ Sin catálogo de cartas: el mercado queda vacío. Cargá <code>cards_metadata.json</code> (Ajustes → Sincronizar catálogo).';
+            } else {
+                aviso.innerHTML = `Rotación vigente: ${mercado.equipo.length} equipo y ${mercado.habilidades.length} habilidades (3 a 5 por categoría). Fuente: ${appState.catalogoFuente || 'respaldo'}.`;
+            }
+
+            function tarjeta(item, tipo) {
+                const precio = item.oro || 0;
+                const puedeComprar = (appState.gold || 0) >= precio;
+                const pd = item.puntosDespliegue != null ? Math.round(item.puntosDespliegue) : 0;
+                const nombre = escaparJs(item.name);
+                return `
+                    <div class="p-2 rounded-lg bg-[#121216] border ${puedeComprar ? 'border-[#8a7020]' : 'border-[#2a2a38]'}">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="text-[11px] font-bold text-white truncate">${item.name}</div>
+                                <div class="text-[9px] text-[#9a9690]">${tipo === 'equipo' ? 'Equipo' : 'Habilidad'} · Despliegue ${pd} pts</div>
+                            </div>
+                            <div class="text-[11px] font-bold text-yellow-300 shrink-0">🪙 ${precio}</div>
+                        </div>
+                        <div class="text-[10px] text-[#c9a227] mt-1 leading-snug">${item.descripcion || ''}</div>
+                        ${item.bonoDef ? `<div class="text-[9px] text-emerald-300 mt-0.5">+${item.bonoDef} Defensa</div>` : ''}
+                        ${item.bonoAtq ? `<div class="text-[9px] text-rose-300 mt-0.5">+${item.bonoAtq} Ataque</div>` : ''}
+                        <button onclick="comprarItem('${tipo}', '${nombre}')" class="mt-1.5 w-full py-1 rounded text-[10px] font-bold ${puedeComprar ? 'bg-[#c9a227] text-black' : 'bg-[#1c1c24] text-[#5a5a66]'}" ${puedeComprar ? '' : 'disabled'}>${puedeComprar ? 'Comprar' : 'Sin oro'}</button>
+                    </div>
+                `;
+            }
+
+            contEq.innerHTML = mercado.equipo.length
+                ? mercado.equipo.map(i => tarjeta(i, 'equipo')).join('')
+                : '<div class="text-[10px] text-[#9a9690]">Sin equipo en la rotación.</div>';
+            contHab.innerHTML = mercado.habilidades.length
+                ? mercado.habilidades.map(i => tarjeta(i, 'habilidades')).join('')
+                : '<div class="text-[10px] text-[#9a9690]">Sin habilidades en la rotación.</div>';
+
+            const inv = appState.inventario || [];
+            const party = appState.partyHeroes || [];
+            contInv.innerHTML = inv.length ? inv.map(item => {
+                const nombre = escaparJs(item.nombre);
+                const enQuien = [];
+                Object.keys(appState.equipamiento || {}).forEach(k => {
+                    const eq = appState.equipamiento[k] || {};
+                    if ((eq.equipo || []).indexOf(item.nombre) >= 0 || (eq.habilidades || []).indexOf(item.nombre) >= 0) {
+                        const h = LOCKED_HEROES[k];
+                        if (h) enQuien.push(h.name);
+                    }
+                });
+                const botones = party.map(hIdx => {
+                    const h = LOCKED_HEROES[hIdx];
+                    const nombreCorto = h ? h.name.split(' ')[0] : 'H' + (hIdx + 1);
+                    return `<button onclick="equiparItem(${hIdx}, '${item.tipo}', '${nombre}')" class="px-1.5 py-0.5 rounded bg-[#1c1c24] border border-[#8a7020] text-[#c9a227] text-[9px] font-bold" title="Equipar o quitar a ${h ? h.name : 'héroe ' + (hIdx + 1)}">${nombreCorto}</button>`;
+                }).join('');
+                return `
+                    <div class="flex items-center justify-between gap-2 p-1.5 rounded bg-[#121216] border border-[#2a2a38]">
+                        <div class="min-w-0">
+                            <div class="text-[11px] font-bold text-white truncate">${item.nombre}</div>
+                            <div class="text-[9px] text-[#9a9690]">${item.tipo === 'equipo' ? 'Equipo' : 'Habilidad'}${enQuien.length ? ' · en ' + enQuien.join(', ') : ''}</div>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">${botones}</div>
+                    </div>
+                `;
+            }).join('') : '<div class="text-[10px] text-[#9a9690]">Todavía no compraste nada.</div>';
+
+            contEqp.innerHTML = party.map(hIdx => {
+                const hero = LOCKED_HEROES[hIdx];
+                if (!hero) return '';
+                const eq = (appState.equipamiento || {})[hIdx] || { equipo: [], habilidades: [] };
+                const slots = slotsDeHeroe(hIdx);
+                const st = statsDeHeroe(hIdx) || { def: 0, atq: '0', vida: 0, bonoAtq: 0 };
+                const presupuesto = appState.gameMode === 'competitive' ? ` · presupuesto ${KB.presupuestoDespliegue(appState.players)} pts` : '';
+                return `
+                    <div class="p-2 rounded bg-[#121216] border border-indigo-900/50">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-bold text-indigo-300">${hero.name}</span>
+                            <span class="text-[9px] text-[#9a9690]">Def ${st.def} · Atq ${st.atq}${st.bonoAtq ? ' (+' + st.bonoAtq + ')' : ''} · Vida ${st.vida}</span>
+                        </div>
+                        <div class="text-[9px] text-[#9a9690] mt-1">Equipo (${(eq.equipo || []).length}/${slots.equipo}): ${(eq.equipo || []).join(', ') || '—'} · Habilidades (${(eq.habilidades || []).length}/${slots.habilidades}): ${(eq.habilidades || []).join(', ') || '—'}</div>
+                        <div class="text-[9px] text-[#7d7973] mt-0.5">Despliegue: ${costoDeHeroe(hIdx)} pts${presupuesto}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // --- MODO COMPETITIVO (S11) ---
+        // El mapa se arma COMPLETO desde el principio, con una base (entrada) por
+        // jugador y un presupuesto de despliegue según la cantidad de jugadores:
+        // 2-3 jugadores -> 50 pts | 4-5 -> 40 pts | 6 -> 20 pts.
+        function presupuestoDeJugador() {
+            return KB.presupuestoDespliegue(appState.players || 2);
+        }
+
+        function puntosDeDespliegueUsados() {
+            let total = 0;
+            (appState.partyHeroes || []).forEach(idx => { total += costoDeHeroe(idx); });
+            (appState.inventario || []).forEach(item => {
+                const equipado = Object.keys(appState.equipamiento || {}).some(k => {
+                    const eq = appState.equipamiento[k] || {};
+                    return (eq.equipo || []).indexOf(item.nombre) >= 0 || (eq.habilidades || []).indexOf(item.nombre) >= 0;
+                });
+                if (equipado) total += Math.round(item.puntosDespliegue || 0);
+            });
+            return total;
+        }
+
+        function puedeAnadirHeroe(heroIndex) {
+            if (appState.gameMode !== 'competitive') return true;
+            return (puntosDeDespliegueUsados() + costoDeHeroe(heroIndex)) <= presupuestoDeJugador();
+        }
+
+        function armarMapaCompetitivo() {
+            if (appState.gameMode !== 'competitive') {
+                alert('El mapa completo se arma en modo Competitivo (Ajustes → Modo de Juego).');
+                return;
+            }
+            const n = Math.max(2, Math.min(6, appState.players || 2));
+            const env = appState.roomEnv || 'Caverna / Mazmorra';
+
+            appState.grid = [];
+            initGrid6x6();
+            reiniciarPlanExpedicion();
+            const rng = KB.createRng((appState.seed || 0) + '|competitivo');
+
+            // --- Bases: una entrada por jugador, repartidas en el borde ---
+            const perim = [];
+            for (let c = 0; c < 6; c++) perim.push({ r: 0, c: c });
+            for (let r = 1; r < 6; r++) perim.push({ r: r, c: 5 });
+            for (let c = 4; c >= 0; c--) perim.push({ r: 5, c: c });
+            for (let r = 4; r >= 1; r--) perim.push({ r: r, c: 0 });
+
+            const entradaDef = (appState.tiles || []).find(t => t.name.toLowerCase().includes('entrada')) || DEFAULT_TILES[0];
+            const bases = [];
+            for (let i = 0; i < n; i++) {
+                const pos = perim[Math.round(i * perim.length / n) % perim.length];
+                const cell = appState.grid.find(c => c.row === pos.r && c.col === pos.c);
+                if (!cell) continue;
+                cell.revealed = true;
+                cell.tileName = entradaDef.name;
+                cell.tileImg = entradaDef.img;
+                cell.size = '8x8';
+                cell.rotation = getStartRotationForEntrance({ r: pos.r, c: pos.c }, entradaDef.doors || ['O']);
+                cell.baseJugador = i + 1;
+                bases.push(pos);
+            }
+
+            // --- Salas 16x16: en los anclajes 2x2 libres. La última es la sala del trono ---
+            const salasPool = (appState.tiles || []).filter(t => t.size === '16x16' && t.env === env);
+            const origenes = [];
+            for (let r = 0; r < 5; r++) {
+                for (let c = 0; c < 5; c++) {
+                    const libre = [[r, c], [r + 1, c], [r, c + 1], [r + 1, c + 1]].every(p => {
+                        const cell = appState.grid.find(x => x.row === p[0] && x.col === p[1]);
+                        return cell && !cell.revealed;
+                    });
+                    if (libre) origenes.push({ r: r, c: c });
+                }
+            }
+            const totalSalas = Math.min(salasPool.length, origenes.length, 5);
+            for (let i = 0; i < totalSalas; i++) {
+                const sala = salasPool[i];
+                const esTrono = (i === totalSalas - 1);
+                const slot = esTrono ? { tipo: 'sala', esTrono: true, numeroSala: totalSalas } : { tipo: 'sala', esTrono: false, numeroSala: i + 1 };
+                const tokens = generateRandomTileTokens(slot, true, 'comp' + i);
+                apply2x2RoomToGrid(origenes[i].r, origenes[i].c, sala.name, sala.img, 0, tokens);
+            }
+
+            // --- El resto de las casillas: pasillos ---
+            const pasilloDef = (appState.tiles || []).filter(t => t.size !== '16x16' && t.env === env && !t.name.toLowerCase().includes('entrada'));
+            for (const cell of appState.grid) {
+                if (cell.revealed || cell.isRoomChild) continue;
+                const t = rng.pick(pasilloDef) || DEFAULT_TILES[1];
+                cell.revealed = true;
+                cell.tileName = t.name;
+                cell.tileImg = t.img;
+                cell.size = '8x8';
+                cell.rotation = rng.int(0, 3) * 90;
+                cell.tokens = generateRandomTileTokens({ tipo: 'pasillo' }, false, cell.row + ',' + cell.col);
+            }
+
+            renderTabletopMatrix();
+            saveToLocalStorage();
+            addAdventureLog('🗺️', 'Mapa competitivo armado', `${n} bases (una por jugador) · ${totalSalas} salas · presupuesto de ${presupuestoDeJugador()} pts de despliegue por jugador.`);
+        }
+
         // --- 10. AJUSTES, MODOS Y EXPORTACIÓN/IMPORTACIÓN JSON ---
         function setGameMode(mode) {
             appState.gameMode = mode;
@@ -4336,6 +5105,16 @@
 
             const labels = { coop: 'Cooperativo', competitive: 'Competitivo', dungeon: 'Dungeon Crawler' };
             document.getElementById('current-mode-badge').textContent = labels[mode];
+            // En competitivo el presupuesto de despliegue manda (S11): si el grupo
+            // actual ya lo excede, se avisa para que el DM lo ajuste.
+            if (mode === 'competitive') {
+                const usado = puntosDeDespliegueUsados();
+                const limite = presupuestoDeJugador();
+                if (usado > limite) {
+                    addAdventureLog('⚠️', 'Presupuesto de despliegue excedido',
+                        `El grupo en mesa usa ${usado} pts y el límite para ${appState.players || 2} jugadores es ${limite} pts. Ajustá el grupo o el equipamiento.`);
+                }
+            }
             saveToLocalStorage();
         }
 
@@ -4397,7 +5176,7 @@
 
         // --- 11. NAVEGACIÓN DUAL (TOP TABS & BOTTOM NAV) ---
         function switchTab(tabId) {
-            ['tabletop', 'bestiary', 'tiles', 'settings', 'log'].forEach(t => {
+            ['tabletop', 'bestiary', 'tiles', 'settings', 'log', 'market'].forEach(t => {
                 const sec = document.getElementById(`view-${t}`);
                 if (sec) sec.classList.add('hidden');
 
@@ -4428,8 +5207,9 @@
             if (tabId === 'tabletop') renderTabletopMatrix();
             else if (tabId === 'bestiary') renderEntities();
             else if (tabId === 'tiles') renderTiles();
-            else if (tabId === 'settings') { updateSettingsStatsUI(); renderEventosAuto(); renderIncidencias(); }
-            else if (tabId === 'log') { renderMisiones(); renderMazoEventos(); }
+            else if (tabId === 'settings') { updateSettingsStatsUI(); renderEventosAuto(); renderIncidencias(); renderAvisosCatalogo(); }
+            else if (tabId === 'log') { renderMisiones(); renderMazoEventos(); renderMisionJefe(); }
+            else if (tabId === 'market') renderMarket();
         }
 
         function updateSettingsStatsUI() {
@@ -4444,12 +5224,7 @@
         }
 
         function applyLoadedState() {
-            const elGold = document.getElementById('global-gold-val');
-            if (elGold) elGold.textContent = appState.gold || 0;
-            const elPlayers = document.getElementById('global-players-val');
-            if (elPlayers) elPlayers.textContent = appState.players || 2;
-            document.getElementById('global-ap-val').textContent = appState.ap;
-            document.getElementById('global-danger-val').textContent = appState.danger;
+            actualizarHud();
             const elRoomEnv = document.getElementById('roomEnv');
             if (elRoomEnv) elRoomEnv.value = appState.roomEnv || 'Caverna / Mazmorra';
             setGameMode(appState.gameMode || 'coop');
@@ -4457,6 +5232,9 @@
             renderTabletopMatrix();
             renderEntities();
             renderTiles();
+            renderMarket();
+            renderMisionJefe();
+            renderAvisosCatalogo();
         }
 
         // --- 12. REGISTRO DE SERVICE WORKER PARA PWA ---
@@ -4478,11 +5256,31 @@
             } catch (e) {
                 console.warn('No se pudieron cargar los metadatos de tiles:', e);
             }
+            // 1b. Leer el catálogo de CARTAS (cards_metadata.json). El Excel es la fuente
+            //     de verdad: enemigos, equipo, habilidades, mobiliario, misiones y eventos.
+            //     Si no se puede leer, la app sigue con el respaldo embebido y lo avisa.
+            let catalogoCartas = null;
+            try {
+                catalogoCartas = await KBCatalogo.fetchCardsCatalog();
+            } catch (e) {
+                console.warn('No se pudo cargar cards_metadata.json:', e);
+            }
             // 2. Cargar el estado de partida guardado (después de leer los metadatos,
             //    para que la migración use el catálogo vigente).
             loadFromLocalStorage();
+            // 2b. Migración de las fichas de enemigo del formato viejo (v8) al de cuadrilla.
+            const migrados = migrarTokensEnemigos();
+            if (migrados) {
+                console.log('Fichas de enemigo migradas a cuadrilla:', migrados);
+                saveToLocalStorage();
+            }
             // 3. Aplicar el catálogo de tiles sobre el estado ya cargado.
             if (listaTiles) applyTilesMetadataFromJSON(listaTiles);
+            // 3b. Aplicar el catálogo de cartas (enemigos, equipo, habilidades, misiones).
+            aplicarCatalogoDeCartas(catalogoCartas);
+            // 3c. El plan de expedición y el mercado se arman con la semilla de campaña.
+            if (!appState.plan || !appState.plan.length) reiniciarPlanExpedicion();
+            if (!appState.mercado || !appState.mercado.equipo || !appState.mercado.equipo.length) generarMercado();
             // 4. Restaurar la vista del mapa (zoom y paneo guardados) y activar los gestos.
             restoreMapView();
             initMapGestures();
@@ -4492,6 +5290,7 @@
             renderMazoEventos();
             renderIncidencias();
             renderEventosAuto();
+            renderAvisosCatalogo();
 
             // Al cambiar el tamaño de la ventana el mapa se reacomoda.
             let resizeTimer = null;
