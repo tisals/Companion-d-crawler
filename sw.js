@@ -2,7 +2,7 @@
 // Estrategia: Network-First (el archivo más reciente se ve al instante) con respaldo en caché.
 // El "shell" de la app se precachea al instalar para que abra offline en el celular.
 
-const CACHE_NAME = 'kikin-battles-v26';
+const CACHE_NAME = 'kikin-battles-v27';
 
 // Archivos indispensables para que la app arranque sin conexión.
 const SHELL = [
