@@ -786,6 +786,48 @@ test('18g. catalogo: el ataque y la defensa del heroe salen del Excel', () => {
 });
 
 /* -------------------------------------------------------------
+   19. Mercado: checkout, el comprado desaparece y se puede revertir
+   ------------------------------------------------------------- */
+test('19. construirRotacionMercado excluye las cartas ya compradas', () => {
+    const equipo = [
+        { name: 'Lanza Cohetes' }, { name: 'Escudo Fierro' }, { name: 'Anillo Magico' },
+        { name: 'Capa Sombra' }, { name: 'Bota Ligera' }
+    ];
+    const rot = KB.construirRotacionMercado({
+        equipo, habilidades: [], rng: KB.createRng('x'), min: 3, max: 5,
+        excluidos: ['Lanza Cohetes', 'Capa Sombra']
+    });
+    assert.ok(rot.equipo.length >= 3, 'sigue ARMANDO el mercado con las que quedan');
+    assert.ok(rot.equipo.length <= 3, 'no puede exponer mas de las disponibles');
+    rot.equipo.forEach(i => {
+        assert.notEqual(i.name, 'Lanza Cohetes', 'la carta comprada no vuelve al mercado');
+        assert.notEqual(i.name, 'Capa Sombra', 'la carta comprada no vuelve al mercado');
+    });
+});
+
+test('19b. construirRotacionMercado: sin cartas disponibles devuelve una rotacion vacia', () => {
+    const rot = KB.construirRotacionMercado({
+        equipo: [{ name: 'Lanza Cohetes' }], habilidades: [],
+        rng: KB.createRng('x'), min: 3, max: 5, excluidos: ['Lanza Cohetes']
+    });
+    assert.deepEqual(rot.equipo, []);
+});
+
+test('19c. quitarDeRotacion saca SOLO el comprado y deja el resto de la rotacion', () => {
+    const rot = { equipo: [{ name: 'A' }, { name: 'B' }, { name: 'C' }], habilidades: [{ name: 'D' }] };
+    const nueva = KB.quitarDeRotacion(rot, 'B');
+    assert.deepEqual(nueva.equipo.map(i => i.name), ['A', 'C']);
+    assert.equal(nueva.habilidades.length, 1, 'las habilidades no se tocan');
+    assert.equal(rot.equipo.length, 3, 'la rotacion original no se muta');
+});
+
+test('19d. quitarDeRotacion: si el nombre no esta, no cambia nada', () => {
+    const rot = { equipo: [{ name: 'A' }], habilidades: [] };
+    const nueva = KB.quitarDeRotacion(rot, 'ZZZ');
+    assert.equal(nueva.equipo.length, 1);
+});
+
+/* -------------------------------------------------------------
    Run
    ------------------------------------------------------------- */
 run();

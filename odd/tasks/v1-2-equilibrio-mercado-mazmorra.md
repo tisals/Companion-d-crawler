@@ -256,6 +256,32 @@ juega por miniatura: cada copia se derrota de a una.
 
 ---
 
+### S15 — Mercado con checkout: la compra se confirma, el comprado desaparece y se puede revertir
+
+> "pero hay que crear un checkout para el mercado, proque 1 no desaparece la opcion comprada y 2 no se sabe si se compro o no y tampoco se puede revertir."
+
+**Qué se hizo**
+1. **Checkout**: el botón "Comprar" ya no compra. Abre un modal con la carta, su descripción,
+   sus bonuses, el precio, el oro actual y cuánto queda, y los botones Cancelar / Confirmar.
+   Si no alcanza el oro, el modal lo dice y el Confirmar queda deshabilitado.
+2. **El comprado desaparece**: el bug real era que `comprarItem` llamaba `generarMercado()` **sin
+   avanzar `appState.mercadoVez`**, así que regeneraba la MISMA rotación con la misma semilla y
+   la carta comprada seguía ahí. Ahora `confirmarCompra` saca sólo esa carta de la rotación
+   vigente (`KB.quitarDeRotacion`) y deja el resto de la oferta en pie.
+3. **Las cartas compradas no vuelven**: `construirRotacionMercado` acepta `excluidos` y
+   `generarMercado` pasa los nombres del inventario, así que ni una renovación vuelve a
+   ofrecer una carta ya comprada.
+4. **Se sabe si se compró**: el mercado muestra "✓ Compraste X por N de oro" y la bitácora
+   registra "Compra confirmada" con el oro que queda.
+5. **Se puede revertir**: cada ítem del inventario tiene el botón ↩️, que abre un modal con el
+   detalle; al revertir vuelve el oro, la carta sale del inventario (y se desequipa si estaba
+   equipada) y vuelve al mercado.
+
+**Aceptación:** `node tools/test-algoritmo.mjs` (40/40) y el ciclo comprar → revertir verificado
+en la app: oro 100 → 40 → 100, la carta sale y vuelve de la oferta, aviso y bitácora actualizados.
+
+---
+
 ## Tasks
 
 | ID | Specs | Route | Tareas | Riesgo | Estado |
@@ -271,6 +297,7 @@ juega por miniatura: cada copia se derrota de a una.
 | T9 | S9 (UI) | inline | Selector de jefe de misión al inicio de campaña + progreso en Bitácora | 3 (misión es contenido compartido) | hecho |
 | T10 | S1-S13 | inline | `agents.md` (arquitectura del pipeline y de los archivos nuevos), `PRUEBAS.md` (protocolo de prueba nuevo), `DEPLOY.md` (sync + bump de SW), `odd/tasks/…` (cierre) | none | hecho |
 | T11 | S14 | inline | Vida por miniatura: funciones puras en el núcleo, catálogo con `vidaTotal`, ficha de héroe y enemigo con `c/u × N`; tests 18–18e | none (aditivo: campos nuevos, sin romper el contrato de stats) | hecho |
+| T12 | S15 | inline | Checkout de compra; la carta comprada sale de la rotación y no vuelve; aviso de compra; reversión con devolución de oro | none (estado nuevo opcional: `appState.ultimaCompra`) | hecho |
 
 **Orden:** T1 → T2 → (T3, T4) → T5 → T9 → T6 → T7 → T8 → T10.
 **Por qué:** T1 fija la fuente de verdad (todo lo demás lee del catálogo); T2 da funcs puras testeables; T3/T4 son las correcciones de percepción que más ruido generan; T5/T9 dependen de T1/T2; T6 depende de las stats de héroe de T4; T7 y T8 son independientes entre sí y pueden ir en cualquier momento.
@@ -642,3 +669,32 @@ Se extendió S14: `statsDeHeroe` lee `dmgMin`, `dmgMax` y `defensa` del catálog
 **Evidencia:** tests 18f y 18g → **36/36 OK**; `node --check` de los 2 scripts inline OK; en la
 app las 6 fichas muestran el valor del Excel (Astro `Vida 18 c/u × 3 = 54 | Atq 6-14 | Def 2`),
 0 errores de consola. Commit `004f894` publica la vida; este cierre va en el commit siguiente.
+
+### L14 — Mercado con checkout (2026-12-06)
+
+El DM reportó tres problemas del mercado: faltaba el checkout, la carta comprada no desaparecía
+y no se sabía si se había comprado ni se podía revertir.
+
+**Causa raíz del bug de la carta que no desaparecía:** `comprarItem` llamaba `generarMercado()`
+sin avanzar `appState.mercadoVez`. Como la semilla del mercado es
+`(seed + '|mercado|' + mercadoVez)`, se regeneraba **la misma rotación**: el ítem comprado
+seguía en la oferta y podía comprarse otra vez.
+
+**Qué cambió**
+- `comprarItem` abre el **checkout** (`mostrarCheckoutMercado`): carta, descripción, bonuses,
+  precio, oro actual, oro restante y Cancelar / Confirmar. Sin oro suficiente, avisa y el
+  Confirmar queda deshabilitado.
+- `confirmarCompra` cobra, suma al inventario, saca **sólo esa carta** de la rotación vigente
+  (`KB.quitarDeRotacion`) y deja en pie el resto de la oferta.
+- `construirRotacionMercado` acepta `excluidos`; `generarMercado` pasa los nombres del
+  inventario, así que una carta comprada **no vuelve** ni renovando el mercado.
+- Feedback: el mercado muestra "✓ Compraste X por N de oro" y la bitácora registra
+  "Compra confirmada" con el oro que queda.
+- **Reversión**: botón ↩️ en cada ítem del inventario → modal con el detalle → al confirmar
+  vuelve el oro, el ítem sale del inventario (desequipado si estaba equipado) y vuelve al mercado.
+  La bitácora registra "Compra revertida".
+
+**Evidencia:** tests 19, 19b, 19c, 19d → **40/40 OK**. En la app: comprar la Lanza Cohetes
+(60 de oro) deja 40 de oro, la saca de la oferta y la deja en el inventario; revertir devuelve
+100 de oro y la devuelve a la oferta. Dos renovaciones seguidas no la ofrecen de nuevo.
+0 errores de consola.

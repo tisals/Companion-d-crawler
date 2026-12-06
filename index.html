@@ -1273,6 +1273,7 @@
             corridorsSinceLastRoom: 0,
             partyHeroes: [0, 1],
             escuadrones: {},        // competitivo: { <jugador>: [índices de héroe] }
+            ultimaCompra: null,     // mercado: { nombre, tipo, precio, revertida }
             adventureLogs: [],
             // --- Campaña v1.2 (datos y estado nuevos) ---
             seed: 20261205,          // semilla de la campaña: misma semilla, misma expedición
@@ -5118,7 +5119,9 @@
             const equipo = (cat && cat.equipo) ? cat.equipo.filter(e => e.completo !== false) : [];
             const habilidades = (cat && cat.habilidades) ? cat.habilidades.filter(h => h.completo !== false) : [];
             const rng = KB.createRng((appState.seed || 0) + '|mercado|' + (appState.mercadoVez || 0));
-            appState.mercado = KB.construirRotacionMercado({ equipo: equipo, habilidades: habilidades, rng: rng, min: 3, max: 5 });
+            // Las cartas ya compradas no vuelven a ofrecerse (S15).
+            const excluidos = (appState.inventario || []).map(i => i.nombre);
+            appState.mercado = KB.construirRotacionMercado({ equipo: equipo, habilidades: habilidades, rng: rng, min: 3, max: 5, excluidos: excluidos });
             // No se persiste una rotación vacía: si el catálogo no cargó, se regenera
             // en el próximo arranque en vez de quedar pegada en localStorage.
             if (appState.mercado.equipo.length || appState.mercado.habilidades.length) {
@@ -5137,12 +5140,76 @@
             generarMercado();
         }
 
-        function comprarItem(tipo, nombre) {
+        // --- MERCADO: checkout, compra confirmada y reversión (S15) ---
+        // Comprar es de dos pasos: se abre un checkout con el detalle y se confirma.
+        // La carta comprada sale de la rotación y no vuelve a ofrecerse; se puede
+        // revertir (vuelve el oro y la carta al mercado).
+        function cerrarCheckoutMercado() {
+            const o = document.getElementById('checkout-overlay');
+            if (o) o.remove();
+        }
+
+        function cerrarOverlayReverso() {
+            const o = document.getElementById('revertir-overlay');
+            if (o) o.remove();
+        }
+
+        function mostrarCheckoutMercado(tipo, nombre) {
             const lista = (tipo === 'equipo') ? (appState.mercado && appState.mercado.equipo) : (appState.mercado && appState.mercado.habilidades);
             const item = (lista || []).filter(i => i.name === nombre)[0];
-            if (!item) return;
+            if (!item) {
+                alert('Esa carta ya no está en el mercado.');
+                renderMarket();
+                return;
+            }
             const precio = item.oro || 0;
-            if ((appState.gold || 0) < precio) { alert('No alcanza el oro.'); return; }
+            const oro = appState.gold || 0;
+            const alcanza = oro >= precio;
+            const quedan = oro - precio;
+            const pd = item.puntosDespliegue != null ? Math.round(item.puntosDespliegue) : 0;
+            let overlay = document.getElementById('checkout-overlay');
+            if (!overlay) {
+                overlay = document.createElement('div');
+                overlay.id = 'checkout-overlay';
+                document.body.appendChild(overlay);
+            }
+            overlay.className = 'fixed inset-0 z-[9999] flex items-center justify-center bg-black/70';
+            overlay.innerHTML = `
+                <div class="bg-[#12121a] border border-[#8a7020] rounded-xl p-5 max-w-xs w-full mx-4 shadow-2xl">
+                    <h3 class="text-white font-bold text-sm mb-1">Confirmar compra</h3>
+                    <div class="text-[9px] text-[#9a9690] mb-3">${tipo === 'equipo' ? 'Equipo' : 'Habilidad'} · Despliegue ${pd} pts</div>
+                    <div class="p-2 rounded bg-[#1a1a28] border border-[#2a2a40] mb-2">
+                        <div class="text-white text-xs font-bold">${item.name}</div>
+                        <div class="text-[10px] text-[#c9a227] mt-1 leading-snug">${item.descripcion || ''}</div>
+                        ${item.bonoDef ? `<div class="text-[9px] text-emerald-300 mt-0.5">+${item.bonoDef} Defensa</div>` : ''}
+                        ${item.bonoAtq ? `<div class="text-[9px] text-rose-300 mt-0.5">+${item.bonoAtq} Ataque</div>` : ''}
+                    </div>
+                    <div class="text-[10px] text-slate-300 flex justify-between"><span>Precio</span><span class="font-bold text-yellow-300">🪙 ${precio}</span></div>
+                    <div class="text-[10px] text-slate-300 flex justify-between"><span>Tu oro</span><span>${oro}</span></div>
+                    <div class="text-[10px] ${alcanza ? 'text-slate-300' : 'text-rose-400'} flex justify-between border-t border-[#2a2a38] mt-1 pt-1"><span>Te queda</span><span class="font-bold">${alcanza ? quedan : 'no alcanza'}</span></div>
+                    ${alcanza ? '' : '<div class="text-[10px] text-rose-400 mt-2">No te alcanza el oro para esta carta.</div>'}
+                    <div class="flex gap-2 mt-3">
+                        <button onclick="cerrarCheckoutMercado()" class="flex-1 py-2 rounded-lg bg-[#1c1c24] text-slate-300 text-xs font-bold border border-[#2a2a38]">Cancelar</button>
+                        <button onclick="confirmarCompra('${tipo}', '${escaparJs(item.name)}')" class="flex-1 py-2 rounded-lg ${alcanza ? 'bg-[#c9a227] text-black' : 'bg-[#1c1c24] text-[#5a5a66]'} text-xs font-bold" ${alcanza ? '' : 'disabled'}>Confirmar</button>
+                    </div>
+                </div>`;
+        }
+
+        function confirmarCompra(tipo, nombre) {
+            cerrarCheckoutMercado();
+            const lista = (tipo === 'equipo') ? (appState.mercado && appState.mercado.equipo) : (appState.mercado && appState.mercado.habilidades);
+            const item = (lista || []).filter(i => i.name === nombre)[0];
+            if (!item) {
+                alert('Esa carta ya no está en el mercado.');
+                renderMarket();
+                return;
+            }
+            const precio = item.oro || 0;
+            if ((appState.gold || 0) < precio) {
+                alert('No alcanza el oro.');
+                renderMarket();
+                return;
+            }
             adjustGold(-precio);
             appState.inventario = appState.inventario || [];
             appState.inventario.push({
@@ -5154,9 +5221,74 @@
                 bonoAtq: item.bonoAtq || 0,
                 puntosDespliegue: item.puntosDespliegue || 0
             });
-            // El ítem comprado sale de la rotación vigente.
-            generarMercado();
-            addAdventureLog('🛒', 'Compra en el Mercado', `${item.name} por ${precio} de oro.`);
+            // La carta comprada sale de la rotación vigente (no se regenera todo el
+            // mercado: el resto de la oferta sigue en pie).
+            appState.mercado = KB.quitarDeRotacion(appState.mercado, item.name);
+            appState.ultimaCompra = { nombre: item.name, tipo: tipo, precio: precio, revertida: false };
+            saveToLocalStorage();
+            renderMarket();
+            addAdventureLog('🛒', 'Compra confirmada', `${item.name} por ${precio} de oro. Te quedan ${appState.gold}.`);
+        }
+
+        function mostrarReversoCompra(indice) {
+            const inv = appState.inventario || [];
+            const item = inv[indice];
+            if (!item) return;
+            let overlay = document.getElementById('revertir-overlay');
+            if (!overlay) {
+                overlay = document.createElement('div');
+                overlay.id = 'revertir-overlay';
+                document.body.appendChild(overlay);
+            }
+            overlay.className = 'fixed inset-0 z-[9999] flex items-center justify-center bg-black/70';
+            overlay.innerHTML = `
+                <div class="bg-[#12121a] border border-[#8a7020] rounded-xl p-5 max-w-xs w-full mx-4 shadow-2xl">
+                    <h3 class="text-white font-bold text-sm mb-1">Revertir compra</h3>
+                    <p class="text-[11px] text-slate-300 mb-2">${item.nombre}</p>
+                    <p class="text-[10px] text-[#9a9690] mb-3">Se devuelve <strong class="text-yellow-300">${item.precio || 0} de oro</strong>, la carta sale del inventario y vuelve al mercado. Si está equipada, se desequipa.</p>
+                    <div class="flex gap-2">
+                        <button onclick="cerrarOverlayReverso()" class="flex-1 py-2 rounded-lg bg-[#1c1c24] text-slate-300 text-xs font-bold border border-[#2a2a38]">Cancelar</button>
+                        <button onclick="revertirCompra(${indice})" class="flex-1 py-2 rounded-lg bg-[#c9a227] text-black text-xs font-bold">Revertir</button>
+                    </div>
+                </div>`;
+        }
+
+        function revertirCompra(indice) {
+            cerrarOverlayReverso();
+            const inv = appState.inventario || [];
+            const item = inv[indice];
+            if (!item) return;
+            // Si estaba equipado, se desequipa antes de devolverlo.
+            Object.keys(appState.equipamiento || {}).forEach(k => {
+                const eq = appState.equipamiento[k] || {};
+                eq.equipo = (eq.equipo || []).filter(n => n !== item.nombre);
+                eq.habilidades = (eq.habilidades || []).filter(n => n !== item.nombre);
+                appState.equipamiento[k] = eq;
+            });
+            inv.splice(indice, 1);
+            adjustGold(item.precio || 0);
+            // La carta vuelve a la rotación, manteniendo el tope de 5 por categoría.
+            const cat = appState.cardsCatalog;
+            const fuente = (item.tipo === 'equipo') ? (cat && cat.equipo) : (cat && cat.habilidades);
+            const carta = (fuente || []).filter(c => c.name === item.nombre)[0];
+            const rot = appState.mercado || { equipo: [], habilidades: [] };
+            if (carta) {
+                const lista = (item.tipo === 'equipo') ? (rot.equipo || []) : (rot.habilidades || []);
+                if (lista.length >= 5) lista.pop();
+                lista.push(carta);
+                if (item.tipo === 'equipo') rot.equipo = lista;
+                else rot.habilidades = lista;
+            }
+            appState.mercado = rot;
+            appState.ultimaCompra = { nombre: item.nombre, tipo: item.tipo, precio: item.precio || 0, revertida: true };
+            saveToLocalStorage();
+            renderMarket();
+            addAdventureLog('↩️', 'Compra revertida', `${item.nombre} volvió al mercado. Recuperaste ${item.precio || 0} de oro.`);
+        }
+
+        function comprarItem(tipo, nombre) {
+            // El click NO compra: abre el checkout (S15).
+            mostrarCheckoutMercado(tipo, nombre);
         }
 
         function equiparItem(heroIndex, tipo, nombre) {
@@ -5252,10 +5384,16 @@
             if (goldEl) goldEl.textContent = appState.gold || 0;
 
             const mercado = appState.mercado || { equipo: [], habilidades: [] };
+            const ultima = appState.ultimaCompra;
+            const estado = ultima
+                ? (ultima.revertida
+                    ? `<div class="mt-1 text-[10px] text-amber-300">↩️ Revertiste la compra de ${ultima.nombre}. Te devolvieron ${ultima.precio} de oro.</div>`
+                    : `<div class="mt-1 text-[10px] text-emerald-300">✓ Compraste ${ultima.nombre} por ${ultima.precio} de oro.</div>`)
+                : '';
             if (!appState.cardsCatalog) {
-                aviso.innerHTML = '⚠️ Sin catálogo de cartas: el mercado queda vacío. Cargá <code>cards_metadata.json</code> (Ajustes → Sincronizar catálogo).';
+                aviso.innerHTML = '⚠️ Sin catálogo de cartas: el mercado queda vacío. Cargá <code>cards_metadata.json</code> (Ajustes → Sincronizar catálogo).' + estado;
             } else {
-                aviso.innerHTML = `Rotación vigente: ${mercado.equipo.length} equipo y ${mercado.habilidades.length} habilidades (3 a 5 por categoría). Fuente: ${appState.catalogoFuente || 'respaldo'}.`;
+                aviso.innerHTML = `Rotación vigente: ${mercado.equipo.length} equipo y ${mercado.habilidades.length} habilidades (3 a 5 por categoría). Las cartas compradas salen de la oferta. Fuente: ${appState.catalogoFuente || 'respaldo'}.` + estado;
             }
 
             function tarjeta(item, tipo) {
@@ -5289,7 +5427,7 @@
 
             const inv = appState.inventario || [];
             const party = appState.partyHeroes || [];
-            contInv.innerHTML = inv.length ? inv.map(item => {
+            contInv.innerHTML = inv.length ? inv.map((item, idx) => {
                 const nombre = escaparJs(item.nombre);
                 const enQuien = [];
                 Object.keys(appState.equipamiento || {}).forEach(k => {
@@ -5308,9 +5446,9 @@
                     <div class="flex items-center justify-between gap-2 p-1.5 rounded bg-[#121216] border border-[#2a2a38]">
                         <div class="min-w-0">
                             <div class="text-[11px] font-bold text-white truncate">${item.nombre}</div>
-                            <div class="text-[9px] text-[#9a9690]">${item.tipo === 'equipo' ? 'Equipo' : 'Habilidad'}${enQuien.length ? ' · en ' + enQuien.join(', ') : ''}</div>
+                            <div class="text-[9px] text-[#9a9690]">${item.tipo === 'equipo' ? 'Equipo' : 'Habilidad'} · pagado ${item.precio || 0} 🪙${enQuien.length ? ' · en ' + enQuien.join(', ') : ''}</div>
                         </div>
-                        <div class="flex items-center gap-1 shrink-0">${botones}</div>
+                        <div class="flex items-center gap-1 shrink-0">${botones}<button onclick="mostrarReversoCompra(${idx})" class="px-1.5 py-0.5 rounded bg-[#1c1c24] border border-[#8a4a20] text-[#e08a3c] text-[9px] font-bold" title="Revertir la compra: te devuelven el oro">↩️</button></div>
                     </div>
                 `;
             }).join('') : '<div class="text-[10px] text-[#9a9690]">Todavía no compraste nada.</div>';

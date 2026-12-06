@@ -392,8 +392,18 @@
         const rng = o.rng || createRng(o.seed || 'kikin-battles');
         const min = o.min || 3;
         const max = o.max || 5;
-        const equipo = (o.equipo || []).filter(function (e) { return e && (e.nombre || e.name); });
-        const habilidades = (o.habilidades || []).filter(function (h) { return h && (h.nombre || h.name); });
+        // Las cartas ya compradas no vuelven a ofrecerse (S15).
+        const excluidos = {};
+        (o.excluidos || []).forEach(function (n) {
+            if (n) excluidos[String(n).trim().toLowerCase()] = true;
+        });
+        function disponible(e) {
+            if (!e || !(e.nombre || e.name)) return false;
+            const n = String(e.nombre || e.name).trim().toLowerCase();
+            return !excluidos[n];
+        }
+        const equipo = (o.equipo || []).filter(disponible);
+        const habilidades = (o.habilidades || []).filter(disponible);
 
         function rotar(items) {
             if (!items.length) return [];
@@ -405,6 +415,22 @@
             equipo: rotar(equipo),
             habilidades: rotar(habilidades)
         };
+    }
+
+    // Saca de la rotacion vigente SOLO la carta comprada, sin rotar el resto.
+    // Devuelve una rotacion nueva: la original no se muta.
+    function quitarDeRotacion(rotacion, nombre) {
+        const vacia = { equipo: [], habilidades: [] };
+        if (!rotacion || !nombre) return vacia;
+        const objetivo = String(nombre).trim().toLowerCase();
+        function filtrar(lista) {
+            return (Array.isArray(lista) ? lista : []).filter(function (it) {
+                if (!it) return false;
+                const n = String(it.nombre || it.name || '').trim().toLowerCase();
+                return n !== objetivo;
+            });
+        }
+        return { equipo: filtrar(rotacion.equipo), habilidades: filtrar(rotacion.habilidades) };
     }
 
     /* ---------------------------------------------------------
@@ -484,6 +510,7 @@
         pickBotin: pickBotin,
         // Mercado
         construirRotacionMercado: construirRotacionMercado,
+        quitarDeRotacion: quitarDeRotacion,
         // Despliegue
         presupuestoDespliegue: presupuestoDespliegue,
         costoDeDespliegue: costoDeDespliegue,
