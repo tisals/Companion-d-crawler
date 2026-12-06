@@ -353,6 +353,16 @@
         return v + ' c/u × ' + n + ' = ' + Math.round(v * n);
     }
 
+    // Rango de dano del Excel ("Daño min" / "Daño max"): 6-14, o 20 si son iguales.
+    function describirAtaque(dmgMin, dmgMax) {
+        if (dmgMin === null || dmgMin === undefined || dmgMin === '' ||
+            dmgMax === null || dmgMax === undefined || dmgMax === '') return '?';
+        const a = Number(dmgMin);
+        const b = Number(dmgMax);
+        if (!isFinite(a) || !isFinite(b)) return '?';
+        return a === b ? String(a) : a + '-' + b;
+    }
+
     /* ---------------------------------------------------------
        6. Botin sin repeticion (S7)
        El mismo hallazgo no se repite dentro de la misma partida.
@@ -469,6 +479,7 @@
         escalarVida: escalarVida,
         vidaTotalPorMiniaturas: vidaTotalPorMiniaturas,
         describirVida: describirVida,
+        describirAtaque: describirAtaque,
         // Botin
         pickBotin: pickBotin,
         // Mercado

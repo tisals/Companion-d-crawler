@@ -767,6 +767,24 @@ test('18e. catalogo: Astro Guerrero (18 x 3) reporta 54 de vida total', () => {
     assert.equal(h.vidaTotal, 54);
 });
 
+test('18f. describirAtaque: rango del Excel con min y max', () => {
+    assert.equal(KB.describirAtaque(6, 14), '6-14');
+    assert.equal(KB.describirAtaque(20, 20), '20');
+    assert.equal(KB.describirAtaque(null, 5), '?');
+});
+
+test('18g. catalogo: el ataque y la defensa del heroe salen del Excel', () => {
+    const cat = KBCatalogo.normalizeCardsCatalog({
+        heroes: [{ nombre: 'Astro', vida: 18, cantidad: 3, ataque: 20, dmgMin: 6, dmgMax: 14, defensa: 2 }]
+    });
+    const h = cat.heroes[0];
+    assert.equal(h.dmgMin, 6, 'dano min del Excel');
+    assert.equal(h.dmgMax, 14, 'dano max del Excel');
+    assert.equal(h.defensa, 2, 'defensa del Excel');
+    assert.equal(h.ataque, 20, 'ataque base del Excel');
+    assert.match(h.stats || '', /Vida: 18 c\/u × 3 = 54 \| Atq: 6-14 \| Def: 2/);
+});
+
 /* -------------------------------------------------------------
    Run
    ------------------------------------------------------------- */

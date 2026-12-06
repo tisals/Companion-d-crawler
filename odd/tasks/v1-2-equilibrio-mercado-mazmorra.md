@@ -247,9 +247,12 @@ juega por miniatura: cada copia se derrota de a una.
    columna de héroes, el selector competitivo y el panel de equipamiento muestran ese texto.
 4. `LOCKED_HEROES` lleva `vida` y `minis` como respaldo si el catálogo no cargó: Robotex 70,
    Astro 18×3, Bicis 30×2, Gemelos 31×2, Nucis 19×3, Huggy 31×2.
+5. **Ataque y defensa también salen del catálogo**: `statsDeHeroe` toma `dmgMin`/`dmgMax` y
+   `defensa` del Excel (no del string hardcodeado). `describirAtaque(min, max)` da `6-14` o `20`
+   cuando son iguales, y `heroeAEntidad` expone `stats` con ese formato.
 
-**Aceptación:** `node tools/test-algoritmo.mjs` (34/34) y las fichas muestran
-`Vida 18 c/u × 3 = 54` en Astro y `Vida 24 c/u × 3 = 72` en Neofitos.
+**Aceptación:** `node tools/test-algoritmo.mjs` (36/36) y las fichas muestran
+`Vida 18 c/u × 3 = 54 | Atq: 6-14 | Def: 2` en Astro y `Vida 24 c/u × 3 = 72` en Neofitos.
 
 ---
 
@@ -620,3 +623,22 @@ ficha también lo dice (`Neofitos: Vida 24 c/u × 3 = 72`, `Elementales: 42 c/u 
 `Defensa` distintos de los que muestra la app (ej. Astro: Excel `6-14`/`Def 2` vs app `17-22`/
 `Def 1`; Gemelos: Excel `9-11`/`Def 3` vs app `18-24`/`Def 2`). Se dejaron los valores actuales
 porque el DM sólo pidió la vida; cambiarlos altera el balance y necesita su confirmación.
+
+### L13 — Ataque y defensa también desde el Excel (2026-12-06)
+
+El DM confirmó que el Excel también maneja ataque y defensa, y pidió que la app no los engañe.
+Se extendió S14: `statsDeHeroe` lee `dmgMin`, `dmgMax` y `defensa` del catálogo, y
+`describirAtaque` arma el rango.
+
+| Héroe | Antes (app) | Ahora (Excel) |
+|-------|-------------|---------------|
+| Robotex | 16-21 / Def 1 | 11-21 / Def 1 |
+| Astro Guerrero | 17-22 / Def 1 | **6-14 / Def 2** |
+| Bicis Explorador | 15-20 / Def 1 | 12-14 / Def 1 |
+| Gemelos Tácticos | 18-24 / Def 2 | 9-11 / Def 3 |
+| Nucis Místico | 15-20 / Def 1 | 8-10 / Def 0 |
+| Huggy Guardián | 18-24 / Def 2 | 8-15 / Def 0 |
+
+**Evidencia:** tests 18f y 18g → **36/36 OK**; `node --check` de los 2 scripts inline OK; en la
+app las 6 fichas muestran el valor del Excel (Astro `Vida 18 c/u × 3 = 54 | Atq 6-14 | Def 2`),
+0 errores de consola. Commit `004f894` publica la vida; este cierre va en el commit siguiente.

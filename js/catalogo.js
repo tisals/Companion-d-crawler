@@ -50,9 +50,15 @@
             const n = Math.max(1, Number(cantidad) || 1);
             v = (n === 1) ? String(vida) : (vida + ' c/u × ' + n + ' = ' + Math.round(vida * n));
         }
-        const a = (atqMin === null || atqMax === null)
-            ? '?'
-            : (atqMin === atqMax ? String(atqMin) : atqMin + '-' + atqMax);
+        const fa = kb().describirAtaque;
+        let a;
+        if (atqMin === null || atqMin === undefined || atqMax === null || atqMax === undefined) {
+            a = '?';
+        } else if (typeof fa === 'function') {
+            a = fa(atqMin, atqMax);
+        } else {
+            a = (atqMin === atqMax) ? String(atqMin) : atqMin + '-' + atqMax;
+        }
         const d = (defensa === null || defensa === undefined) ? '?' : defensa;
         return 'Vida: ' + v + ' | Atq: ' + a + ' | Def: ' + d;
     }
@@ -178,6 +184,9 @@
         const nombre = texto(h.nombre);
         const vida = numero(h.vida);
         const cantidad = Math.max(1, numero(h.cantidad, 1));
+        const dmgMin = numero(h.dmgMin);
+        const dmgMax = numero(h.dmgMax);
+        const defensa = numero(h.defensa);
         return {
             type: 'Héroe',
             name: nombre,
@@ -185,10 +194,11 @@
             cantidad: cantidad,
             vida: vida,
             vidaTotal: vidaTotal(vida, cantidad),
+            stats: stringStats(vida, dmgMin, dmgMax, defensa, cantidad),
             ataque: numero(h.ataque),
-            dmgMin: numero(h.dmgMin),
-            dmgMax: numero(h.dmgMax),
-            defensa: numero(h.defensa),
+            dmgMin: dmgMin,
+            dmgMax: dmgMax,
+            defensa: defensa,
             califDefensa: numero(h.califDefensa),
             energia: numero(h.energia),
             mueve: numero(h.mueve),

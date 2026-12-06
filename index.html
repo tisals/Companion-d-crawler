@@ -1116,12 +1116,12 @@
         // 'stats' queda como respaldo si el catálogo no cargó; la app usa
         // statsDeHeroe(), que prefiere los números del Excel.
         const LOCKED_HEROES = [
-            { type: 'Héroe', name: 'Robotex', cost: 11, vida: 70, minis: 1, stats: 'Vida: 70 | Atq: 16-21 | Def: 1', img: './imagenes/Cartas/Hero-Robotex.webp', locked: true },
-            { type: 'Héroe', name: 'Astro Guerrero', cost: 11, vida: 18, minis: 3, stats: 'Vida: 18 c/u × 3 = 54 | Atq: 17-22 | Def: 1', img: './imagenes/Cartas/Hero-astropng.webp', locked: true },
-            { type: 'Héroe', name: 'Bicis Explorador', cost: 10, vida: 30, minis: 2, stats: 'Vida: 30 c/u × 2 = 60 | Atq: 15-20 | Def: 1', img: './imagenes/Cartas/Hero-Bicis.webp', locked: true },
-            { type: 'Héroe', name: 'Gemelos Tácticos', cost: 12, vida: 31, minis: 2, stats: 'Vida: 31 c/u × 2 = 62 | Atq: 18-24 | Def: 2', img: './imagenes/Cartas/Hero-Gemelos.webp', locked: true },
-            { type: 'Héroe', name: 'Nucis Místico', cost: 10, vida: 19, minis: 3, stats: 'Vida: 19 c/u × 3 = 57 | Atq: 15-20 | Def: 1', img: './imagenes/Cartas/Hero-nucis.webp', locked: true },
-            { type: 'Héroe', name: 'Huggy Guardián', cost: 12, vida: 31, minis: 2, stats: 'Vida: 31 c/u × 2 = 62 | Atq: 18-24 | Def: 2', img: './imagenes/Cartas/Hero-huggy-kissy.webp', locked: true }
+            { type: 'Héroe', name: 'Robotex', cost: 11, vida: 70, minis: 1, stats: 'Vida: 70 | Atq: 11-21 | Def: 1', img: './imagenes/Cartas/Hero-Robotex.webp', locked: true },
+            { type: 'Héroe', name: 'Astro Guerrero', cost: 11, vida: 18, minis: 3, stats: 'Vida: 18 c/u × 3 = 54 | Atq: 6-14 | Def: 2', img: './imagenes/Cartas/Hero-astropng.webp', locked: true },
+            { type: 'Héroe', name: 'Bicis Explorador', cost: 10, vida: 30, minis: 2, stats: 'Vida: 30 c/u × 2 = 60 | Atq: 12-14 | Def: 1', img: './imagenes/Cartas/Hero-Bicis.webp', locked: true },
+            { type: 'Héroe', name: 'Gemelos Tácticos', cost: 12, vida: 31, minis: 2, stats: 'Vida: 31 c/u × 2 = 62 | Atq: 9-11 | Def: 3', img: './imagenes/Cartas/Hero-Gemelos.webp', locked: true },
+            { type: 'Héroe', name: 'Nucis Místico', cost: 10, vida: 19, minis: 3, stats: 'Vida: 19 c/u × 3 = 57 | Atq: 8-10 | Def: 0', img: './imagenes/Cartas/Hero-nucis.webp', locked: true },
+            { type: 'Héroe', name: 'Huggy Guardián', cost: 12, vida: 31, minis: 2, stats: 'Vida: 31 c/u × 2 = 62 | Atq: 8-15 | Def: 0', img: './imagenes/Cartas/Hero-huggy-kissy.webp', locked: true }
         ];
 
         // Enemigos y Mascotas — datos sincronizados con el Excel "listado de cartas2.xlsx" (hoja Cartas, 12/11/2026).
@@ -5189,13 +5189,22 @@
             const atqMatch = (hero.stats || '').match(/Atq:\s*([\d\-]+)/i);
             const vidaMatch = (hero.stats || '').match(/Vida:\s*(\d+)/i);
             let def = defMatch ? parseInt(defMatch[1]) : 0;
-            const atq = atqMatch ? atqMatch[1] : '0';
+            let atq = atqMatch ? atqMatch[1] : '0';
             let vidaPorMiniatura = vidaMatch ? parseInt(vidaMatch[1]) : 0;
             let miniaturas = Math.max(1, Number(hero.minis) || 1);
             const cat = heroeCatalogo(hero.name);
-            if (cat && cat.vida != null) {
-                vidaPorMiniatura = Number(cat.vida);
-                miniaturas = Math.max(1, Number(cat.cantidad) || 1);
+            if (cat) {
+                if (cat.vida != null) {
+                    vidaPorMiniatura = Number(cat.vida);
+                    miniaturas = Math.max(1, Number(cat.cantidad) || 1);
+                }
+                // Ataque y defensa también salen del Excel (S14): "Daño min/max" y "Defensa".
+                if (cat.dmgMin != null && cat.dmgMax != null) {
+                    atq = KB.describirAtaque(cat.dmgMin, cat.dmgMax);
+                }
+                if (cat.defensa != null) {
+                    def = Number(cat.defensa);
+                }
             }
             const vida = KB.vidaTotalPorMiniaturas(vidaPorMiniatura, miniaturas);
             let bonoDef = 0;
