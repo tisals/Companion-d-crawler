@@ -165,6 +165,24 @@ trono no es el primero); partida nueva → el trono es el slot 10 de 10; jefe ya
 "✅ Objetivo alcanzado"; cambio de ambientación → mesa reiniciada con
 `ENTRADA-SALIDA ext X2.webp`. Tests: **49 de 49 OK**.
 
+### L6 — Tercer pase: el botón de actualizar y el objetivo (2026-12-06)
+
+1. **El botón "Actualizar" no hacía nada.** Con `skipWaiting()` en el service worker, el
+   worker nuevo se activa solo: el botón encontraba que no había nada nuevo, decía "ya estás
+   en la última versión" y **no recargaba** → la página seguía con el código viejo y el DM
+   pensaba que el botón estaba roto. Ahora recarga siempre (el SW es network-first) y lo
+   dice; si la recarga no ocurre, avisa a los 4 s.
+2. **La app no sabía que estaba vieja.** Ahora compara su `APP_VERSION` con la versión
+   publicada (la de `sw.js`) al abrir: si difieren, avisa y resalta el botón.
+3. **El objetivo decía "alcanzado" con la mesa vacía.** El cartel se guiaba por el plan, que
+   recuerda la partida anterior: tras "Reiniciar Mesa" seguía diciendo "objetivo alcanzado"
+   con una sola loseta revelada. Ahora **el objetivo sale del tablero** (se cumple cuando el
+   jefe está en la mesa) y "Reiniciar Mesa" rearma el plan y el objetivo.
+
+**Verificado:** partida nueva → "Llegar a la sala del trono…"; jefe en la mesa → "✅ Objetivo
+alcanzado"; tras reiniciar la mesa → vuelve a "Llegar a la sala del trono…" con 1 loseta
+revelada. Versión 1.3.1 + cache v29.
+
 ---
 
 ## Log

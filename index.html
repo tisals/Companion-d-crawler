@@ -611,7 +611,7 @@
                         <div class="text-[11px] text-[#e8e6e3] font-semibold">Versión de la app</div>
                         <div class="text-[9px] text-[#9a9690]" id="app-version-info">v1.2.0 · verificando…</div>
                     </div>
-                    <button onclick="actualizarApp()" class="shrink-0 px-3 py-1 rounded text-[10px] font-bold border bg-[#1c1c24] text-[#c9a227] border-[#8a7020]" title="Buscar la versión nueva y recargar la app">🔄 Actualizar</button>
+                    <button id="btn-actualizar" onclick="actualizarApp()" class="shrink-0 px-3 py-1 rounded text-[10px] font-bold border bg-[#1c1c24] text-[#c9a227] border-[#8a7020]" title="Buscar la versión nueva y recargar la app">🔄 Actualizar</button>
                 </div>
                 <div class="flex items-center justify-between px-2 py-1.5 rounded bg-[#121216] border border-[#2a2a38]">
                     <div>
@@ -1292,6 +1292,7 @@
             misionJefe: '',          // jefe de la misión (nombre de la carta 'Jefe')
             plan: null,              // plan de expedición (sala/pasillo) en curso
             planIndex: 0,            // índice del próximo slot del plan
+            tronoAlcanzado: false,    // la sala del trono ya quedó en la mesa (objetivo cumplido)
             inventario: [],          // ítems comprados en el Mercado
             equipamiento: {},        // { <indiceHeroe>: { equipo: [nombres], habilidades: [nombres] } }
             botinesUsados: [],       // hallazgos ya registrados (anti-repetición)
@@ -2255,14 +2256,19 @@
         // El Service Worker ya actualiza el código solo (network-first), pero en
         // el campo, con la app cacheada, conviene poder forzar la actualización:
         // este botón busca la versión nueva y recarga.
-        const APP_VERSION = '1.3.0';
+        const APP_VERSION = '1.3.1';
+
+        // Última búsqueda de actualizaciones (para que el DM sepa cuándo se
+        // chequeó la app y qué pasó) (S7).
+        let ultimaBusqueda = null;
+        let hayVersionEsperando = false;
 
         function renderVersionInfo() {
             const info = document.getElementById('app-version-info');
             if (!info) return;
             const base = 'v' + APP_VERSION;
             if (!('serviceWorker' in navigator)) {
-                info.textContent = base + ' · sin Service Worker (abrila por https)';
+                info.textContent = base + ' · sin Service Worker (abrila por https o localhost)';
                 return;
             }
             navigator.serviceWorker.getRegistration().then(function (reg) {
@@ -2270,11 +2276,13 @@
                     info.textContent = base + ' · SW sin registrar (se registra al abrirla)';
                     return;
                 }
-                if (reg.waiting) {
-                    info.textContent = base + ' · ¡hay una versión nueva esperando! Tocá Actualizar';
-                    return;
-                }
-                info.textContent = base + ' · SW activo';
+                hayVersionEsperando = !!(reg.waiting || reg.installing);
+                const partes = [base];
+                if (reg.waiting) partes.push('¡hay una versión nueva esperando!');
+                else if (reg.installing) partes.push('version nueva instalándose');
+                else partes.push('SW activo');
+                if (ultimaBusqueda) partes.push('última búsqueda: ' + ultimaBusqueda);
+                info.textContent = partes.join(' · ');
             }).catch(function () {
                 info.textContent = base;
             });
@@ -2282,46 +2290,76 @@
 
         function actualizarApp() {
             const info = document.getElementById('app-version-info');
-            if (info) info.textContent = 'Buscando actualizaciones…';
+            const set = function (t) { if (info) info.textContent = t; };
             if (!('serviceWorker' in navigator)) {
-                if (info) info.textContent = 'v' + APP_VERSION + ' · sin Service Worker: recargá la página (hace falta https o localhost).';
+                set('v' + APP_VERSION + ' · sin Service Worker: recargá la página (hace falta https o localhost).');
                 return;
             }
+            set('v' + APP_VERSION + ' · buscando actualizaciones…');
             navigator.serviceWorker.getRegistration().then(function (reg) {
                 if (!reg) {
-                    if (info) info.textContent = 'v' + APP_VERSION + ' · SW sin registrar: recargá la página y se registra.';
-                    return null;
-                }
-                // Si ya había una versión nueva esperando, se aplica directo.
-                if (reg.waiting) {
-                    aplicarVersionNueva(info);
+                    set('v' + APP_VERSION + ' · SW sin registrar: recargá la página y se registra.');
                     return null;
                 }
                 return reg.update().then(function () {
                     const nuevo = reg.installing || reg.waiting;
                     if (nuevo && nuevo.state !== 'activated') {
                         // Hay una versión nueva instalándose: se recarga cuando termina.
+                        set('v' + APP_VERSION + ' · descargando versión nueva…');
                         nuevo.addEventListener('statechange', function () {
                             if (nuevo.state === 'installed' || nuevo.state === 'activated') {
                                 aplicarVersionNueva(info);
                             }
                         });
-                        if (info) info.textContent = 'Descargando versión nueva…';
                         return 'descargando';
                     }
-                    // No había nada nuevo: NO se recarga, para no cortar una partida.
-                    if (info) info.textContent = 'v' + APP_VERSION + ' · ya estás en la última versión';
-                    return 'al-dia';
+                    // No hay un worker nuevo, pero la PAGA puede seguir corriendo
+                    // codigo viejo: el service worker es network-first, asi que
+                    // recargar alcanza para tomar la version nueva. Antes el
+                    // boton decia "ya estas al dia" y no recargaba nada: el DM
+                    // lo pulsaba y creia que el boton estaba roto (S7).
+                    set('v' + APP_VERSION + ' · sin service worker nuevo: recargando para tomar el código más reciente…');
+                    setTimeout(function () { location.reload(); }, 700);
+                    return 'recargando';
                 });
+            }).then(function (r) {
+                if (r === 'descargando' || r === 'recargando') return;
+                ultimaBusqueda = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                renderVersionInfo();
             }).catch(function (e) {
-                if (info) info.textContent = 'No se pudo actualizar: ' + (e && e.message ? e.message : e);
+                set('No se pudo actualizar: ' + (e && e.message ? e.message : e));
             });
         }
 
         function aplicarVersionNueva(info) {
-            if (info) info.textContent = '✓ Versión nueva descargada. Recargando…';
+            if (info) info.textContent = 'v' + APP_VERSION + ' · ✓ versión nueva descargada. Recargando…';
             // El SW hace skipWaiting + clients.claim: al recargar ya manda la versión nueva.
             setTimeout(function () { location.reload(); }, 500);
+            // Si la recarga no ocurre (el navegador la bloquea), se avisa: nunca
+            // dejar al DM pensando que el botón no hizo nada (S7).
+            setTimeout(function () {
+                if (info) info.textContent = 'v' + APP_VERSION + ' · la versión nueva está descargada pero la página no se recargó: cerrá y abrí la app.';
+            }, 4000);
+        }
+
+        // ¿La página está corriendo una versión vieja? Se compara con la versión
+        // publicada (en sw.js, que es un archivo chico). Si difieren, el DM lo
+        // ve al abrir la app, sin tener que adivinar (S7).
+        function chequearVersionPublicada() {
+            const info = document.getElementById('app-version-info');
+            if (!info) return;
+            fetch('./sw.js?t=' + Date.now(), { cache: 'no-cache' })
+                .then(function (r) { return r.ok ? r.text() : ''; })
+                .then(function (txt) {
+                    if (!txt) return;
+                    const m = txt.match(/const APP_VERSION\s*=\s*'([^']+)'/);
+                    if (!m || m[1] === APP_VERSION) return;
+                    info.textContent = 'v' + APP_VERSION + ' · ⚠️ hay una v' + m[1] + ' publicada: tocá 🔄 Actualizar';
+                    info.classList.add('text-amber-300');
+                    const btn = document.getElementById('btn-actualizar');
+                    if (btn) btn.classList.add('ring-2', 'ring-amber-400');
+                })
+                .catch(function () { /* sin red: se deja el aviso que haya */ });
         }
 
         // --- CATÁLOGO DE CARTAS (Excel -> cards_metadata.json) ---
@@ -2713,6 +2751,22 @@
             return 'Pasillo';
         }
 
+        // ¿El jefe de la misión está en la mesa? (la sala del trono revelada)
+        function jefeEnLaMesa() {
+            return (appState.grid || []).some(function (c) {
+                if (!c.revealed || c.isRoomChild || c.size !== '16x16') return false;
+                const ed = c.tokens && c.tokens.enemyData;
+                return !!(ed && ed.isBoss);
+            });
+        }
+
+        // El objetivo se cumple cuando la sala del trono quedó en la mesa. Se
+        // mira el TABLERO y no el plan: si el DM reinicia la mesa, el objetivo
+        // vuelve a estar pendiente (S7).
+        function tronoAlcanzado() {
+            return !!(appState.tronoAlcanzado || jefeEnLaMesa());
+        }
+
         // Cartel de objetivo de la expedición (S7): durante la partida hay que
         // saber cuál es el objetivo, cuánto falta y cuál es el próximo paso.
         function renderObjetivoExpedicion() {
@@ -2724,7 +2778,7 @@
             const salasColocadas = KB.contarSalasReveladas(appState.grid);
             const reveladas = (appState.grid || []).filter(c => c.revealed && !c.isRoomChild).length;
             const completados = plan.filter(s => s.completado).length;
-            const tronoPendiente = !!resumen.trono;
+            const tronoPendiente = !tronoAlcanzado();
 
             // El objetivo no puede prometer una sala que la app ya no puede
             // colocar: si no queda ningun 2x2 libre, la sala del trono no entra
@@ -2806,6 +2860,7 @@
                     }
                     initGrid6x6();
                     reiniciarPlanExpedicion();
+                    appState.tronoAlcanzado = false;
                     addAdventureLog('🗺️', 'Ambientación cambiada',
                         'La mesa se reinició para "' + env + '": la entrada y las losetas son de la nueva ambientación.');
                     renderTabletopMatrix();
@@ -3891,6 +3946,9 @@
 
             const primerPendiente = nuevo.find(s => !s.completado);
             appState.planIndex = primerPendiente ? primerPendiente.index : nuevo.length;
+            // El objetivo se cumple si el jefe ya está en la mesa (el tablero
+            // manda: si el DM reinicia la mesa, vuelve a estar pendiente).
+            appState.tronoAlcanzado = tronoCumplido;
             // Si la partida quedó con el trono como único paso pendiente, se
             // re-arma el tramo previo: el objetivo no puede salir de primera.
             asegurarCaminoAlTrono();
@@ -3929,6 +3987,9 @@
             if (fueSala) {
                 appState.corridorsSinceLastRoom = 0;
                 appState._roomThreshold = null;
+                // La sala del trono quedó en la mesa: el objetivo de la
+                // expedición se cumple (se mira el tablero, no el plan) (S7).
+                if (slot.esTrono) appState.tronoAlcanzado = true;
             } else {
                 appState.corridorsSinceLastRoom = (appState.corridorsSinceLastRoom || 0) + 1;
             }
@@ -4907,6 +4968,11 @@
         function resetTabletopGrid() {
             if (confirm("¿Reiniciar la cuadrícula de mesa? Todas las celdas volverán a quedar cubiertas de niebla.")) {
                 initGrid6x6();
+                // Mesa nueva = expedición nueva: se rearma el plan y el objetivo
+                // vuelve a estar pendiente (si no, la app seguía diciendo
+                // "objetivo alcanzado" con la mesa vacía) (S7).
+                reiniciarPlanExpedicion();
+                appState.tronoAlcanzado = false;
                 renderTabletopMatrix();
                 saveToLocalStorage();
             }
@@ -6257,6 +6323,7 @@
             renderEscaladoVida();
             renderAvisosCatalogo();
             renderVersionInfo();
+            chequearVersionPublicada();
 
             // Al cambiar el tamaño de la ventana el mapa se reacomoda.
             let resizeTimer = null;
