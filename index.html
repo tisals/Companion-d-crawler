@@ -2744,10 +2744,16 @@
         }
 
         // Etiqueta legible de un slot del plan de expedición.
+        // Usa el nombre real de la loseta para el trono (Muelle / Camara del Trono
+        // Maldita), no un apodo genérico.
         function etiquetaDelSlot(slot) {
             if (!slot) return '—';
             if (slot.tipo === 'sala') {
-                return slot.esTrono ? 'Sala del trono' : ('Sala ' + slot.numeroSala);
+                if (slot.esTrono) {
+                    const name = nombreDeLaLosetaDelSlot(slot);
+                    return name || 'Sala del trono';
+                }
+                return 'Sala ' + slot.numeroSala;
             }
             return 'Pasillo';
         }
@@ -2780,16 +2786,26 @@
             return null;
         }
 
-        // Nombre de la loseta que sera la sala del trono, para que el objetivo
-        // sea concreto: en Exterior es el Muelle, en la mazmorra la Camara del
-        // Trono Maldita.
-        function nombreDeLaSalaDelTrono() {
+        // Nombre real de la loseta que va a colocar un slot de sala del plan: el
+        // MISMO tile que elige el generador. La app no inventa nombres: el
+        // grupo tiene que ver en la app el mismo nombre que tiene la loseta en
+        // la mesa (en Exterior es el Muelle, en la mazmorra la Camara del Trono
+        // Maldita).
+        function nombreDeLaLosetaDelSlot(slot) {
+            if (!slot || slot.tipo !== 'sala') return '';
             const env = appState.roomEnv || 'Caverna / Mazmorra';
             const salas = (appState.tiles || []).filter(function (t) {
                 return (t.size === '16x16' || (t.type && t.type.indexOf('16x16') >= 0)) && t.env === env;
             });
-            const trono = salas.filter(function (t) { return /trono|muelle/i.test(t.name); });
-            return trono.length ? trono[0].name : '';
+            if (!salas.length) return '';
+            const def = elegirSalaDelPlan(salas, slot);
+            return def ? def.name : '';
+        }
+
+        // La sala del trono tiene nombre propio: el del tile que va a ocupar ese
+        // slot (nunca un apodo generico que el grupo no pueda ubicar en la mesa).
+        function nombreDeLaSalaDelTrono() {
+            return nombreDeLaLosetaDelSlot({ tipo: 'sala', esTrono: true, numeroSala: 99 });
         }
 
         // Estado de la expedicion: si la mesa se lleno, si no queda camino o si
@@ -2846,10 +2862,12 @@
             const libres = estado.libres;
 
             // La sala del trono tiene nombre propio (Muelle en Exterior): el
-            // objetivo tiene que ser concreto para el grupo.
+            // objetivo tiene que ser concreto para el grupo. Usa el nombre real
+            // de la loseta, sin artículo (sirve para "Muelle" y para "Camara del
+            // Trono Maldita") y sin apodos genéricos.
             const nombreTrono = nombreDeLaSalaDelTrono();
             const trono = nombreTrono
-                ? `la <strong class="text-[#c9a227]">sala del trono (${escaparJs(nombreTrono)})</strong>`
+                ? `<strong class="text-[#c9a227]">${escaparJs(nombreTrono)}</strong>`
                 : `la <strong class="text-[#c9a227]">sala del trono</strong>`;
 
             // El objetivo no puede prometer una sala que la app ya no puede
@@ -2859,11 +2877,11 @@
 
             const objetivo = tronoPendiente
                 ? (sinEspacio
-                    ? `<strong class="text-rose-300">⚠️ La sala del trono no entra</strong> <span class="text-[#9a9690]">no queda un 2×2 libre en la mesa: abajo tenés las alternativas</span>`
+                    ? `<strong class="text-rose-300">⚠️ El objetivo no entra</strong> <span class="text-[#9a9690]">no queda un 2×2 libre en la mesa: abajo tenés las alternativas</span>`
                     : (jefe
                         ? `Llegar a ${trono} y derrotar a <strong class="text-rose-300">${escaparJs(jefe)}</strong>`
                         : `Llegar a ${trono} <span class="text-[#9a9690]">(elegí el jefe en Bitácora)</span>`))
-                : `✅ <strong class="text-emerald-300">Objetivo alcanzado</strong>: la sala del trono ya está revelada${jefe ? ' — derrotá a ' + escaparJs(jefe) : ''}`;
+                : `✅ <strong class="text-emerald-300">Objetivo alcanzado</strong>: ${nombreTrono ? escaparJs(nombreTrono) + ' ya está en la mesa' : 'la sala del trono ya está revelada'}${jefe ? ' — derrotá a ' + escaparJs(jefe) : ''}`;
 
             const siguiente = resumen.siguiente
                 ? etiquetaDelSlot(resumen.siguiente)

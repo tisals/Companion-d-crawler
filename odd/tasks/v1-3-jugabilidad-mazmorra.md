@@ -204,7 +204,9 @@ alternativa: el grupo se aburría y abandonaba.
   texto y un tick para marcarla) arriba de todo: el objetivo real del juego son las 5
   misiones, no el trono. La sala del trono queda como el objetivo *de la mazmorra*.
 - La sala del trono se nombra con su loseta real (**Muelle** en Exterior, **Cámara del Trono
-  Maldita** en la mazmorra): el objetivo tiene que ser concreto para el grupo.
+  Maldita** en la mazmorra): el objetivo tiene que ser concreto para el grupo. La UI ya
+  muestra el nombre real solo (ejemplo: "Llegar a Muelle y derrotar a Cthulhu"), sin
+  envolverlo en el apodo "sala del trono (Muelle)".
 - Cuando la expedición se cierra, el cartel muestra **alternativas**: 🔄 Nueva expedición ·
   🗺️ Cambiar ambientación · 🏪 Mercado · 📜 Misiones.
 
