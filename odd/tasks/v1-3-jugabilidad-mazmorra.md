@@ -135,6 +135,12 @@
 - Verificado en el navegador: botones `-1 -5 -10 -20`, ficha `Atq: 10-12 (por miniatura)` y
   `18 / 18 HP · carta 4 × 18`, trampas `5 / 10 / 15 / 20`, consola de celda sin "🐞 Reportar",
   entrada exterior `ENTRADA-SALIDA ext X2.webp`, cartel `🎯 Objetivo` en la mesa.
+- `gentle-ai review assess` (RDD on): `risk: medium`, `review_due: false`, razón `under_budget`
+  → no hay revisión nativa que ejecutar; la verificación propia (tests + navegador) hace de
+  control. Riesgo del cambio: **none** (los cambios de reglas son los pedidos por el DM y el
+  formato del plan guardado tiene migración versionada `planVersion`).
+
+**Commits:** `fa32bd2` (núcleo + tests) · `6d46920` (app) · `08477da` + `5e56f8f` (docs).
 
 ---
 
