@@ -128,33 +128,43 @@ test('1b. RNG determinista: semillas distintas => secuencias distintas', () => {
 /* -------------------------------------------------------------
    2. Plan de expedicion
    ------------------------------------------------------------- */
-test('2. buildExpeditionPlan({salas:5}) => 9 slots, alternados, ultimo es trono', () => {
+test('2. buildExpeditionPlan({salas:5}) => 13 slots, 5 salas + 8 pasillos, ultimo es trono', () => {
     const plan = KB.buildExpeditionPlan({ salas: 5 });
 
-    assert.equal(plan.length, 9, '5 salas + 4 pasillos = 9 slots');
+    assert.equal(plan.length, 13, '5 salas + 8 pasillos = 13 slots');
 
     const tipos = plan.map(s => s.tipo);
     assert.equal(tipos[0], 'sala', 'empieza en sala');
     assert.equal(tipos[tipos.length - 1], 'sala', 'termina en sala');
 
-    for (let i = 1; i < plan.length; i++) {
-        assert.notEqual(tipos[i], tipos[i - 1],
-            'nunca dos slots iguales seguidos (indices ' + (i - 1) + ' y ' + i + ')');
-    }
-
     const tronos = plan.filter(s => s.esTrono);
     assert.equal(tronos.length, 1, 'hay exactamente un slot de trono');
     assert.equal(plan[plan.length - 1].esTrono, true, 'el ultimo slot es el trono');
 
-    // Exactly one pasillo between each pair of consecutive rooms.
     const salas = plan.filter(s => s.tipo === 'sala');
     assert.equal(salas.length, 5);
+    assert.equal(plan.filter(s => s.tipo === 'pasillo').length, 8);
+
+    // Nunca hay mas de 2 pasillos seguidos: el plan no cae en rachas de
+    // pasillos sin sala (S4).
+    let racha = 0;
+    let maxRacha = 0;
+    for (const s of plan) {
+        if (s.tipo === 'pasillo') {
+            racha++;
+            if (racha > maxRacha) maxRacha = racha;
+        } else {
+            racha = 0;
+        }
+    }
+    assert.ok(maxRacha <= 2, 'nunca hay mas de 2 pasillos seguidos (maximo ' + maxRacha + ')');
+
+    // Entre dos salas hay exactamente 2 pasillos.
     for (let i = 1; i < salas.length; i++) {
         const idx = plan.indexOf(salas[i]);
-        assert.equal(plan[idx - 1].tipo, 'pasillo',
-            'entre la sala ' + i + ' y la sala ' + (i + 1) + ' hay un pasillo');
-        assert.equal(plan[idx - 2].tipo, 'sala',
-            'el pasillo intermedio no se repite');
+        assert.equal(plan[idx - 1].tipo, 'pasillo', 'el pasillo intermedio no se repite');
+        assert.equal(plan[idx - 2].tipo, 'pasillo');
+        assert.equal(plan[idx - 3].tipo, 'sala', 'la sala anterior esta 2 pasillos antes');
     }
 
     // The throne room is the last room of the expedition.
@@ -165,19 +175,48 @@ test('2. buildExpeditionPlan({salas:5}) => 9 slots, alternados, ultimo es trono'
     }
 });
 
-test('2b. buildExpeditionPlan: patron alternado valido para 1..8 salas', () => {
+test('2b. buildExpeditionPlan: patron valido para 1..8 salas', () => {
+    const k = KB.PASILLOS_POR_SALA;
     for (let salas = 1; salas <= 8; salas++) {
         const plan = KB.buildExpeditionPlan({ salas });
-        assert.equal(plan.length, salas * 2 - 1, 'slots para ' + salas + ' salas');
+        assert.equal(plan.length, salas + k * (salas - 1), 'slots para ' + salas + ' salas');
         assert.equal(plan[0].tipo, 'sala');
         assert.equal(plan[plan.length - 1].tipo, 'sala');
         assert.equal(plan[plan.length - 1].esTrono, true);
         assert.equal(plan.filter(s => s.tipo === 'sala').length, salas);
-        assert.equal(plan.filter(s => s.tipo === 'pasillo').length, salas - 1);
-        for (let i = 1; i < plan.length; i++) {
-            assert.notEqual(plan[i].tipo, plan[i - 1].tipo);
-        }
+        assert.equal(plan.filter(s => s.tipo === 'pasillo').length, k * (salas - 1));
+        assert.equal(plan.filter(s => s.esTrono).length, 1, 'un solo slot de trono');
     }
+});
+
+test('2c. resumenDelPlan: cuenta salas, pasillos, trono pendiente y siguiente slot', () => {
+    const plan = KB.buildExpeditionPlan({ salas: 5 });
+    const r = KB.resumenDelPlan(plan);
+
+    assert.equal(r.slots, 13);
+    assert.equal(r.salas, 5);
+    assert.equal(r.pasillos, 8);
+    assert.equal(r.trono.tipo, 'sala', 'el trono esta pendiente al empezar');
+    assert.equal(r.siguiente.tipo, 'sala', 'el primer slot es una sala');
+    assert.equal(r.siguiente.numeroSala, 1);
+
+    // Al completar la primera sala, el siguiente slot es un pasillo.
+    plan[0].completado = true;
+    const r2 = KB.resumenDelPlan(plan);
+    assert.equal(r2.siguiente.tipo, 'pasillo');
+    assert.equal(r2.trono.esTrono, true);
+});
+
+test('2d. buildExpeditionPlan por defecto: 4 salas (la del trono es la ultima) + 2 pasillos', () => {
+    const plan = KB.buildExpeditionPlan();
+
+    assert.equal(plan.length, 10, '4 salas + 6 pasillos = 10 slots');
+    assert.equal(plan.filter(s => s.tipo === 'sala').length, 4);
+    assert.equal(plan.filter(s => s.tipo === 'pasillo').length, 6);
+    assert.equal(plan[plan.length - 1].esTrono, true, 'la ultima sala es la del trono');
+    assert.equal(plan.filter(s => s.tipo === 'sala').slice(-1)[0].numeroSala, 4);
+    // Cuatro salas es lo que entra siempre en la mesa 6x6: con cinco, el 2x2
+    // de la sala del trono se quedaba sin sitio (S4).
 });
 
 /* -------------------------------------------------------------
@@ -419,19 +458,82 @@ test('7c. aplicarDanoACopia: la vida nunca queda negativa', () => {
 /* -------------------------------------------------------------
    8. quickDamageOptions
    ------------------------------------------------------------- */
-test('8. quickDamageOptions({dmgMin:22,dmgMax:28}) incluye -1, -22 y -28', () => {
+test('8. quickDamageOptions devuelve valores FIJOS: -1, -5, -10 y -20', () => {
     const ops = KB.quickDamageOptions({ dmgMin: 22, dmgMax: 28 });
+
+    assert.deepEqual(ops.map(o => o.etiqueta), ['-1', '-5', '-10', '-20'],
+        'los botones de dano son valores fijos, no el rango de la carta');
+    assert.deepEqual(ops.map(o => o.cantidad), [1, 5, 10, 20]);
+
+    // El rango de la carta del enemigo NO aparece en los botones.
+    assert.ok(!ops.some(o => o.etiqueta === '-22'), 'el minimo de la carta no es un boton');
+    assert.ok(!ops.some(o => o.etiqueta === '-28'), 'el maximo de la carta no es un boton');
+});
+
+test('8b. quickDamageOptions no repite etiquetas (caso dmgMin = dmgMax = 10)', () => {
+    const ops = KB.quickDamageOptions({ dmgMin: 10, dmgMax: 10 });
     const etiquetas = ops.map(o => o.etiqueta);
 
-    assert.ok(etiquetas.includes('-1'), 'debe ofrecer el boton de uno en uno');
-    assert.ok(etiquetas.includes('-22'), 'debe ofrecer el minimo de la carta');
-    assert.ok(etiquetas.includes('-28'), 'debe ofrecer el maximo de la carta');
+    assert.deepEqual(etiquetas, ['-1', '-5', '-10', '-20']);
+    assert.equal(new Set(etiquetas).size, etiquetas.length, 'ninguna etiqueta se repite');
+});
 
-    const porEtiqueta = {};
-    for (const o of ops) porEtiqueta[o.etiqueta] = o.cantidad;
-    assert.equal(porEtiqueta['-1'], 1);
-    assert.equal(porEtiqueta['-22'], 22);
-    assert.equal(porEtiqueta['-28'], 28);
+test('8c. rotarPuertas: 90 grados gira las puertas en sentido horario', () => {
+    assert.deepEqual(KB.rotarPuertas(['N', 'S'], 0), ['N', 'S']);
+    assert.deepEqual(KB.rotarPuertas(['N', 'S'], 90), ['E', 'O']);
+    assert.deepEqual(KB.rotarPuertas(['N', 'S'], 180), ['S', 'N']);
+    assert.deepEqual(KB.rotarPuertas(['N', 'S'], 270), ['O', 'E']);
+    assert.deepEqual(KB.rotarPuertas(['N', 'E', 'O'], 90), ['E', 'S', 'N']);
+});
+
+/* -------------------------------------------------------------
+   8d. puntuarRotaciones: la rotacion que no cierra la mazmorra
+   ------------------------------------------------------------- */
+test('8d. puntuarRotaciones: conecta con la entrada y deja puertas hacia la niebla', () => {
+    // Loseta en T con puertas al norte, sur y este. Entra por el norte.
+    // La rotacion 0 ya tiene puerta norte: gana.
+    const r0 = KB.puntuarRotaciones({
+        doors: ['N', 'S', 'E'],
+        incomingDirs: ['N'],
+        vecinos: { N: 'conecta', S: 'niebla', E: 'niebla', O: 'niebla' }
+    });
+    assert.equal(r0.rotacion, 0);
+    assert.equal(r0.conexiones, 1);
+    assert.ok(r0.puertasANiebla >= 2, 'deja el camino abierto hacia la niebla');
+});
+
+test('8e. puntuarRotaciones: sin entrada valida gana la que mas puertas deja a la niebla', () => {
+    // Loseta recta E-O. Entra por el norte: la rotacion 90 (N-S) es la que
+    // conecta de verdad. La rotacion 0 no conecta con nadie.
+    const r = KB.puntuarRotaciones({
+        doors: ['E', 'O'],
+        incomingDirs: ['N'],
+        vecinos: { N: 'conecta', S: 'niebla', E: 'niebla', O: 'niebla' }
+    });
+    assert.equal(r.rotacion, 90, 'la puerta queda mirando al norte, donde viene el camino');
+    assert.equal(r.conexiones, 1);
+    assert.ok(r.puertas.indexOf('N') >= 0);
+});
+
+test('8f. puntuarRotaciones: penaliza las puertas que quedan mirando a un muro', () => {
+    // Dos rotaciones conectan; la que ademas abre hacia la niebla gana.
+    const r = KB.puntuarRotaciones({
+        doors: ['N', 'S', 'E'],
+        incomingDirs: ['N'],
+        vecinos: { N: 'conecta', S: 'niebla', E: 'niebla', O: 'muro' }
+    });
+    assert.ok(r.puertasANiebla >= 2);
+    assert.ok(r.aMuro <= 1, 'no abre puertas contra muros si puede evitarlo');
+});
+
+test('8g. puntuarRotaciones: sin entrada devuelve la rotacion 0', () => {
+    const r = KB.puntuarRotaciones({
+        doors: ['N', 'S'],
+        incomingDirs: [],
+        vecinos: { N: 'niebla', S: 'niebla', E: 'niebla', O: 'niebla' }
+    });
+    assert.equal(r.rotacion, 0);
+    assert.equal(r.conexiones, 0);
 });
 
 /* -------------------------------------------------------------
