@@ -78,26 +78,60 @@
 
     /* ---------------------------------------------------------
        2. Plan de expedicion (S8)
-       Estructura garantizada: sala, pasillo, sala, pasillo...
-       La ultima sala del plan es la SALA DEL TRONO: ahi va
-       obligatorio el jefe de la mision (S9).
+       Estructura garantizada: sala, pasillo, pasillo, pasillo,
+       sala, ... La ultima sala del plan es la SALA DEL TRONO: ahi
+       va obligatorio el jefe de la mision (S9).
+
+       El plan cubre la mesa: 4 salas (4 casillas cada una) y 2
+       pasillos entre ellas = 23 de las 36 casillas de la grilla 6x6
+       (mas la entrada). Cuatro salas es lo que entra SIEMPRE en la
+       mesa con la exploracion mas avarazada: con 5 salas el ultimo
+       2x2 (la sala del trono) se quedaba sin sitio y el objetivo se
+       perdia. Nunca hay mas de 2 pasillos seguidos, y el plan se
+       extiende si se agota (ver extenderPlanExpedicion en la app)
+       para no caer en una racha interminable de pasillos.
        --------------------------------------------------------- */
+    const PASILLOS_POR_SALA = 2;
+
     function buildExpeditionPlan(options) {
         const o = options || {};
-        const salas = Math.max(1, o.salas || 5);
+        const salas = Math.max(1, o.salas || 4);
+        const pasillos = Math.max(0, o.pasillosPorSala != null ? o.pasillosPorSala : PASILLOS_POR_SALA);
         const plan = [];
         for (let i = 0; i < salas; i++) {
             if (i > 0) {
-                plan.push({ index: plan.length, tipo: 'pasillo', esTrono: false });
+                for (let p = 0; p < pasillos; p++) {
+                    plan.push({
+                        index: plan.length,
+                        tipo: 'pasillo',
+                        esTrono: false,
+                        completado: false
+                    });
+                }
             }
             plan.push({
                 index: plan.length,
                 tipo: 'sala',
                 esTrono: i === salas - 1,
-                numeroSala: i + 1
+                numeroSala: i + 1,
+                completado: false
             });
         }
         return plan;
+    }
+
+    // Conteo de slots de sala y de pasillo del plan (para el cartel de objetivo).
+    function resumenDelPlan(plan) {
+        const p = plan || [];
+        let salas = 0, pasillos = 0, trono = null, siguiente = null;
+        for (let i = 0; i < p.length; i++) {
+            const slot = p[i];
+            if (slot.tipo === 'sala') salas++;
+            else pasillos++;
+            if (slot.esTrono && !slot.completado) trono = slot;
+            if (!siguiente && !slot.completado) siguiente = slot;
+        }
+        return { slots: p.length, salas: salas, pasillos: pasillos, trono: trono, siguiente: siguiente };
     }
 
     // Devuelve el slot del plan que corresponde a la sala N (1-based).
@@ -304,21 +338,102 @@
     }
 
     /* ---------------------------------------------------------
-       5. Daño derivado de la carta (S2, S3)
-       Los botones de daño salen del rango de la carta: el DM
-       marca el rango real que dispara la tabla, no multiplos
-       inventados.
+       5. Daño de la mesa (S2, S3)
+       Los botones son valores FIJOS: el DM tira los dados en la
+       mesa y marca ese número. El rango real de la carta se
+       muestra en la ficha del enemigo, no en los botones: ahí
+       están los valores que el DM confundía como daño ("-12",
+       "-21", "-13"...) y que se repetían.
        --------------------------------------------------------- */
+    const DAÑOS_RAPIDOS = [1, 5, 10, 20];
+
     function quickDamageOptions(enemigo) {
-        const ops = [];
-        if (!enemigo) return ops;
-        const min = Number(enemigo.dmgMin) || 0;
-        const max = Number(enemigo.dmgMax) || 0;
-        ops.push({ etiqueta: '-1', cantidad: 1 });
-        if (min > 0) ops.push({ etiqueta: '-' + min, cantidad: min });
-        if (max > min) ops.push({ etiqueta: '-' + max, cantidad: max });
-        ops.push({ etiqueta: '-10', cantidad: 10 });
-        return ops;
+        return DAÑOS_RAPIDOS.map(function (n) {
+            return { etiqueta: '-' + n, cantidad: n };
+        });
+    }
+
+    /* ---------------------------------------------------------
+       5c. Rotacion que no cierra la mazmorra (S6)
+       La rotacion de una loseta no se decide "a la primera que
+       coincide": se puntua. Primero las que conectan con TODAS las
+       puertas de entrada, despues las que dejan mas puertas hacia
+       la niebla (camino abierto) y por ultimo se penalizan las
+       puertas que quedan mirando a un muro.
+       --------------------------------------------------------- */
+    const DIRECCIONES = ['N', 'E', 'S', 'O'];
+
+    // Rota las puertas de una loseta 8x8 (0, 90, 180 o 270 grados).
+    function rotarPuertas(doors, rotDeg) {
+        if (!doors) return ['N', 'S', 'E', 'O'];
+        if (!doors.length) return [];
+        const shift = (Math.round(((rotDeg % 360) + 360) % 360 / 90) % 4);
+        return doors.map(function (d) {
+            const idx = DIRECCIONES.indexOf(d);
+            if (idx === -1) return d;
+            return DIRECCIONES[(idx + shift) % 4];
+        });
+    }
+
+    // Estado de cada vecino de la celda destino:
+    //   'niebla'  -> celda sin revelar (ahi puede seguir el camino)
+    //   'conecta' -> celda revelada con puerta abierta hacia esta celda
+    //   'muro'    -> celda revelada sin puerta (o fuera de la mesa)
+    function puntuarRotaciones(opts) {
+        const o = opts || {};
+        const doors = o.doors || [];
+        const incoming = o.incomingDirs || [];
+        const vecinos = o.vecinos || {};
+        const rotaciones = [0, 90, 180, 270];
+        let mejor = null;
+        for (let i = 0; i < rotaciones.length; i++) {
+            const rot = rotaciones[i];
+            const puertas = rotarPuertas(doors, rot);
+            let conexiones = 0;
+            for (let j = 0; j < incoming.length; j++) {
+                if (puertas.indexOf(incoming[j]) >= 0) conexiones++;
+            }
+            let aNiebla = 0, conectadas = 0, aMuro = 0;
+            for (let j = 0; j < puertas.length; j++) {
+                const estado = vecinos[puertas[j]] || 'muro';
+                if (estado === 'niebla') aNiebla++;
+                else if (estado === 'conecta') conectadas++;
+                else aMuro++;
+            }
+            const res = {
+                rotacion: rot,
+                puertas: puertas,
+                conexiones: conexiones,
+                puertasANiebla: aNiebla,
+                conectadas: conectadas,
+                aMuro: aMuro,
+                puntaje: conexiones * 100 + aNiebla * 10 + conectadas * 4 - aMuro * 6
+            };
+            if (!mejor || res.puntaje > mejor.puntaje) mejor = res;
+        }
+        // Sin entrada (o sin ninguna rotacion que conecte) manda la rotacion 0.
+        if (mejor && mejor.conexiones === 0) {
+            const base = mejor.rotacion === 0 ? mejor : null;
+            if (base) return base;
+            const c0 = rotarPuertas(doors, 0);
+            let aNiebla = 0, conectadas = 0, aMuro = 0;
+            for (let j = 0; j < c0.length; j++) {
+                const estado = vecinos[c0[j]] || 'muro';
+                if (estado === 'niebla') aNiebla++;
+                else if (estado === 'conecta') conectadas++;
+                else aMuro++;
+            }
+            return {
+                rotacion: 0,
+                puertas: c0,
+                conexiones: 0,
+                puertasANiebla: aNiebla,
+                conectadas: conectadas,
+                aMuro: aMuro,
+                puntaje: aNiebla * 10 + conectadas * 4 - aMuro * 6
+            };
+        }
+        return mejor;
     }
 
     // Vida de carta + escalado opcional por jugadores.
@@ -486,6 +601,8 @@
         createRng: createRng,
         // Plan
         buildExpeditionPlan: buildExpeditionPlan,
+        resumenDelPlan: resumenDelPlan,
+        PASILLOS_POR_SALA: PASILLOS_POR_SALA,
         slotDeSala: slotDeSala,
         contarSalasReveladas: contarSalasReveladas,
         // Enemigos
@@ -502,6 +619,9 @@
         CATEGORIA_SEMIHEROE: CATEGORIA_SEMIHEROE,
         // Combate
         quickDamageOptions: quickDamageOptions,
+        DAÑOS_RAPIDOS: DAÑOS_RAPIDOS,
+        rotarPuertas: rotarPuertas,
+        puntuarRotaciones: puntuarRotaciones,
         escalarVida: escalarVida,
         vidaTotalPorMiniaturas: vidaTotalPorMiniaturas,
         describirVida: describirVida,
