@@ -248,6 +248,11 @@
                         </div>
                     </div>
 
+                    <!-- OBJETIVO DE LA EXPEDICIÓN: siempre visible durante la partida -->
+                    <div id="objetivo-expedicion" class="dm-card px-2.5 py-2 border-[#8a7020] bg-[#12120f]">
+                        <!-- Generado por renderObjetivoExpedicion() -->
+                    </div>
+
                     <div id="map-viewport" class="dm-card p-2 relative overflow-hidden bg-[#0a0a0d] shadow-2xl border border-[#2a2a38]" style="touch-action: none;">
                         <div id="tabletop-matrix-grid" class="grid grid-cols-6 absolute top-0 left-0 border border-[#2a2a38] bg-black" style="width: min(100%, 480px); gap: 0;">
                             <!-- Las 36 celdas tácticas (6x6) -->
@@ -615,6 +620,13 @@
                     </div>
                     <button id="toggleEventosAuto" onclick="toggleEventosAuto()" class="px-3 py-1 rounded text-[10px] font-bold border">—</button>
                 </div>
+                <div class="flex items-center justify-between px-2 py-1.5 rounded bg-[#121216] border border-[#2a2a38]">
+                    <div class="min-w-0">
+                        <div class="text-[11px] text-[#e8e6e3] font-semibold">Escalado de vida por jugadores</div>
+                        <div class="text-[9px] text-[#9a9690]">Apagado por defecto: el enemigo tiene la vida exacta de su carta. Encendido: +25 de vida por cada jugador extra.</div>
+                    </div>
+                    <button id="toggleEscaladoVida" onclick="toggleEscaladoVida()" class="shrink-0 px-3 py-1 rounded text-[10px] font-bold border">—</button>
+                </div>
                 <div id="incidenciasContainer" class="space-y-1.5 max-h-[40vh] overflow-y-auto custom-scroll pr-1">
                     <!-- Generado por renderIncidencias() -->
                 </div>
@@ -873,7 +885,6 @@
                                 class="w-12 bg-[#1c1c24] border border-[#2a2a38] rounded px-1 py-1 text-white text-[10px] text-center"
                                 title="Daño exacto a aplicar (de a uno en uno)">
                             <button onclick="damageActiveEnemyInput()" class="py-1 px-1.5 bg-rose-950/60 hover:bg-rose-900 border border-rose-800 rounded text-rose-200 text-[10px] font-bold" title="Aplicar el daño exacto">Aplicar</button>
-                            <button onclick="damageActiveEnemy(1)" class="py-1 px-1.5 bg-rose-950/60 hover:bg-rose-900 border border-rose-800 rounded text-rose-200 text-[10px] font-bold" title="Quitar 1 de vida">-1</button>
                             <button onclick="interactWithEnemy()" id="btn-interact-enemy" class="py-1 px-1.5 bg-emerald-700 hover:bg-emerald-600 rounded text-black text-[10px] font-extrabold" title="Derrotar a toda la cuadrilla de una vez">Derrotar grupo</button>
                         </div>
                     </div>
@@ -940,9 +951,6 @@
             <div class="flex items-center justify-between gap-2 pt-2 border-t border-[#2a2a38]">
                 <span class="text-[10px] text-[#9a9690] italic min-w-0 truncate">Loseta fijada e inmutable</span>
                 <div class="flex items-center gap-2 shrink-0">
-                    <button onclick="reportarCelda()" class="px-3 py-2 bg-[#1c1c24] hover:bg-[#2a2a38] text-[#c9a227] border border-[#8a7020] rounded text-xs font-bold transition" title="Registrar una incidencia de esta celda para la v1.1">
-                        🐞 Reportar
-                    </button>
                     <button onclick="closeCellModal()" class="px-5 py-2 bg-[#c9a227] hover:bg-[#e0b82e] text-black rounded text-xs font-bold transition">
                         Cerrar Consola
                     </button>
@@ -1277,7 +1285,8 @@
             adventureLogs: [],
             // --- Campaña v1.2 (datos y estado nuevos) ---
             seed: 20261205,          // semilla de la campaña: misma semilla, misma expedición
-            escaladoVida: true,      // escalar la vida de la carta por cantidad de jugadores
+            escaladoVida: false,     // escalar la vida de la carta por cantidad de jugadores (opt-in, ver Ajustes)
+            escaladoVidaOptIn: false, // el DM lo encendió a mano: no se pisa al cargar la partida
             eventosAuto: false,      // los eventos se sacan a mano (mazo físico)
             mercadoVez: 0,           // cuántas veces se renovó el mercado
             misionJefe: '',          // jefe de la misión (nombre de la carta 'Jefe')
@@ -1518,6 +1527,25 @@
                 : 'px-3 py-1 rounded text-[10px] font-bold border bg-[#1c1c24] text-[#6b6b78] border-[#2a2a38]';
         }
 
+        // Escalado de vida por jugadores (S1): la carta manda por defecto. El
+        // DM lo enciende si quiere que cada jugador extra sume +25 de vida.
+        function toggleEscaladoVida() {
+            appState.escaladoVidaOptIn = !appState.escaladoVidaOptIn;
+            appState.escaladoVida = appState.escaladoVidaOptIn;
+            saveToLocalStorage();
+            renderEscaladoVida();
+        }
+
+        function renderEscaladoVida() {
+            const btn = document.getElementById('toggleEscaladoVida');
+            if (!btn) return;
+            const on = appState.escaladoVida === true;
+            btn.textContent = on ? 'ACTIVO' : 'APAGADO';
+            btn.className = on
+                ? 'px-3 py-1 rounded text-[10px] font-bold border bg-amber-950/50 text-amber-300 border-amber-800'
+                : 'px-3 py-1 rounded text-[10px] font-bold border bg-[#1c1c24] text-[#6b6b78] border-[#2a2a38]';
+        }
+
         function exportarIncidencias() {
             const lista = appState.incidencias || [];
             if (!lista.length) {
@@ -1545,17 +1573,6 @@
             a.click();
             document.body.removeChild(a);
             setTimeout(() => URL.revokeObjectURL(url), 2000);
-        }
-
-        // Reportar desde la consola de una celda.
-        function reportarCelda() {
-            const c = activeModalCell;
-            if (!c) return abrirReporteIncidencia('Celda de la mesa');
-            const pos = `Celda ${c.row},${c.col}`;
-            const nombre = c.tileName || 'casilla sin nombre';
-            const tam = c.size === '16x16' ? ' · sala 16x16 (2x2)' : '';
-            const ap = c.revealed ? '' : ' · sin revelar';
-            abrirReporteIncidencia(`${pos} - ${nombre}${tam}${ap}`);
         }
 
         // Reportar desde la ficha de un enemigo o mascota.
@@ -1969,8 +1986,16 @@
                     if (appState.grid) {
                         const startCell = appState.grid.find(c => c.revealed && c.tileName && c.tileName.toLowerCase().includes('entrada'));
                         if (startCell) {
-                            const entradaDef = (appState.tiles && appState.tiles.find(t => t.name.toLowerCase().includes('entrada'))) || DEFAULT_TILES[0];
+                            const entradaDef = losetaDeEntrada();
                             startCell.rotation = getStartRotationForEntrance({ r: startCell.row, c: startCell.col }, entradaDef.doors || ['O']);
+                            // La loseta inicial es la de la ambientación activa (S5).
+                            // Sólo se corrige si la mesa está sin explorar: una
+                            // partida empezada no se toca.
+                            const exploradas = appState.grid.filter(c => c.revealed && !c.isRoomChild).length;
+                            if (exploradas <= 1 && entradaDef) {
+                                startCell.tileName = entradaDef.name;
+                                startCell.tileImg = entradaDef.img;
+                            }
                         }
                     }
                 }
@@ -1986,7 +2011,26 @@
             if (typeof appState.corridorsSinceLastRoom !== 'number') {
                 appState.corridorsSinceLastRoom = 0;
             }
+            // Migración v1.3: el escalado de vida era implícito (+25 por jugador
+            // extra) y duplicaba la vida de la carta. Ahora es opt-in: sólo queda
+            // activo si el DM lo encendió en Ajustes (S1).
+            if (typeof appState.escaladoVidaOptIn !== 'boolean') {
+                appState.escaladoVidaOptIn = false;
+            }
+            appState.escaladoVida = appState.escaladoVidaOptIn;
             saveToLocalStorage();
+        }
+
+        // Loseta de ENTRADA de la ambientación activa (nombre, imagen y puertas).
+        // Antes se usaba siempre la de interior: al elegir Exterior, la primera
+        // loseta salía con el arte de la mazmorra (S5).
+        function losetaDeEntrada(env) {
+            const ambiente = env || appState.roomEnv || 'Caverna / Mazmorra';
+            const tiles = appState.tiles || [];
+            const deLaAmbientacion = tiles.filter(t => t.env === ambiente && t.name.toLowerCase().includes('entrada'));
+            return deLaAmbientacion[0]
+                || tiles.find(t => t.name.toLowerCase().includes('entrada'))
+                || DEFAULT_TILES[0];
         }
 
         // Calcula dinámicamente la rotación para que la salida de la Entrada apunte hacia el interior del tablero
@@ -2009,9 +2053,10 @@
         // Grilla modular 6x6 sin espacios (36 casillas de 8x8) con entrada aleatoria en bordes
         function initGrid6x6() {
             appState.grid = [];
-            
-            const entradaDef = (appState.tiles && appState.tiles.find(t => t.name.toLowerCase().includes('entrada'))) || DEFAULT_TILES[0];
-            const entradaDoors = entradaDef ? entradaDef.doors : ['O'];
+
+            // La entrada es la de la ambientación activa (interior o exterior).
+            const entradaDef = losetaDeEntrada();
+            const entradaDoors = entradaDef ? (entradaDef.doors || ['O']) : ['O'];
 
             // Elegir celda de inicio en borde
             const startPositions = [
@@ -2030,8 +2075,8 @@
                         row: r,
                         col: c,
                         revealed: isStart,
-                        tileName: isStart ? 'Entrada y Salida' : null,
-                        tileImg: isStart ? './imagenes/Tiles/ENTRADA-SALIDA X2.webp' : null,
+                        tileName: isStart ? (entradaDef ? entradaDef.name : 'Entrada y Salida') : null,
+                        tileImg: isStart ? (entradaDef ? entradaDef.img : null) : null,
                         size: '8x8',
                         rotation: isStart ? calculatedRot : 0,
                         tokens: {
@@ -2106,7 +2151,9 @@
                 imagen: e.img
             }, { prefijo: 'c' + (appState.planIndex || 0) });
 
-            // Vida en mesa: la de la carta, escalada por jugadores (el delta queda visible).
+            // Vida en mesa: la de la carta manda. El escalado por jugadores
+            // (+25 por jugador extra) es opcional y lo enciende el DM en
+            // Ajustes: estaba implicito y duplicaba la vida de la carta (S1).
             const vidaMesa = KB.escalarVida(e.vida, appState.players, appState.escaladoVida);
             copias.forEach(c => {
                 c.vida = vidaMesa;
@@ -2145,12 +2192,15 @@
         }
 
         function getRandomTrapRequirement(rng) {
-            // Trampas con requisito de Daño Mínimo (sin tiradas complejas de agilidad para niños)
+            // Trampas con requisito de Daño Mínimo (sin tiradas complejas de agilidad para niños).
+            // Los requisitos y las penalizaciones están en la misma escala que los
+            // botones de daño de la mesa (-1, -5, -10, -20): pedir 26 de daño
+            // para romper una trampa hacía la partida demasiado dura (S8).
             const trapTypes = [
-                { name: 'Trampa de Fosos con Estacas', reqDamage: 12, penalty: 'Daño 15 al héroe y +1 Peligro', gold: 10 },
-                { name: 'Red de Cuerdas y Cuchillas', reqDamage: 16, penalty: 'Inmoviliza al héroe (-1 AP) y +1 Peligro', gold: 15 },
-                { name: 'Mecanismo de Ballesta Oculta', reqDamage: 20, penalty: 'Disparo de flecha: Daño 25 y +1 Peligro', gold: 20 },
-                { name: 'Péndulo de Cuchillas Giratorias', reqDamage: 24, penalty: 'Daño de área 20 y +2 Peligro', gold: 30 }
+                { name: 'Trampa de Fosos con Estacas', reqDamage: 5, penalty: 'Daño 5 al héroe y +1 Peligro', gold: 10 },
+                { name: 'Red de Cuerdas y Cuchillas', reqDamage: 10, penalty: 'Inmoviliza al héroe (-1 AP) y +1 Peligro', gold: 15 },
+                { name: 'Mecanismo de Ballesta Oculta', reqDamage: 15, penalty: 'Disparo de flecha: Daño 10 y +1 Peligro', gold: 20 },
+                { name: 'Péndulo de Cuchillas Giratorias', reqDamage: 20, penalty: 'Daño de área 15 y +2 Peligro', gold: 30 }
             ];
             if (rng) return rng.pick(trapTypes);
             return trapTypes[Math.floor(Math.random() * trapTypes.length)];
@@ -2654,6 +2704,59 @@
             if (statGold) statGold.textContent = appState.gold || 0;
         }
 
+        // Etiqueta legible de un slot del plan de expedición.
+        function etiquetaDelSlot(slot) {
+            if (!slot) return '—';
+            if (slot.tipo === 'sala') {
+                return slot.esTrono ? 'Sala del trono' : ('Sala ' + slot.numeroSala);
+            }
+            return 'Pasillo';
+        }
+
+        // Cartel de objetivo de la expedición (S7): durante la partida hay que
+        // saber cuál es el objetivo, cuánto falta y cuál es el próximo paso.
+        function renderObjetivoExpedicion() {
+            const el = document.getElementById('objetivo-expedicion');
+            if (!el) return;
+            const plan = appState.plan || [];
+            const resumen = KB.resumenDelPlan(plan);
+            const jefe = appState.misionJefe;
+            const salasColocadas = KB.contarSalasReveladas(appState.grid);
+            const reveladas = (appState.grid || []).filter(c => c.revealed && !c.isRoomChild).length;
+            const completados = plan.filter(s => s.completado).length;
+            const tronoPendiente = !!resumen.trono;
+
+            // El objetivo no puede prometer una sala que la app ya no puede
+            // colocar: si no queda ningun 2x2 libre, la sala del trono no entra
+            // y el DM tiene que saberlo (S4/S7).
+            const libres = (appState.grid || []).filter(c => !c.revealed).length;
+            const sinEspacio = tronoPendiente && capacidad2x2(null) === 0;
+
+            const objetivo = tronoPendiente
+                ? (sinEspacio
+                    ? `<strong class="text-rose-300">⚠️ La sala del trono no entra</strong> <span class="text-[#9a9690]">no queda un 2×2 libre en la mesa: reiniciá la mesa para seguir</span>`
+                    : (jefe
+                        ? `Llegar a la <strong class="text-[#c9a227]">sala del trono</strong> y derrotar a <strong class="text-rose-300">${escaparJs(jefe)}</strong>`
+                        : `Llegar a la <strong class="text-[#c9a227]">sala del trono</strong> <span class="text-[#9a9690]">(elegí el jefe en Bitácora)</span>`))
+                : `✅ <strong class="text-emerald-300">Objetivo alcanzado</strong>: la sala del trono ya está revelada${jefe ? ' — derrotá a ' + escaparJs(jefe) : ''}`;
+
+            const siguiente = resumen.siguiente
+                ? etiquetaDelSlot(resumen.siguiente)
+                : 'La mazmorra está completa';
+
+            el.innerHTML = `
+                <div class="flex items-center justify-between gap-2">
+                    <span class="font-bold text-[#c9a227] text-[11px]">🎯 Objetivo</span>
+                    <span class="text-[9px] text-[#9a9690]">Plan ${completados}/${plan.length} losetas</span>
+                </div>
+                <div class="text-[11px] text-[#e8e6e3] mt-0.5 leading-snug">${objetivo}</div>
+                <div class="text-[9px] text-[#9a9690] mt-1 flex items-center justify-between gap-2">
+                    <span>Próximo: <strong class="text-white">${siguiente}</strong></span>
+                    <span>Salas ${salasColocadas}/${resumen.salas || 0} · Losetas ${reveladas} · Libres ${libres}</span>
+                </div>
+            `;
+        }
+
         function setRoomEnv(env) {
             appState.roomEnv = env;
             const el = document.getElementById('roomEnv');
@@ -2933,15 +3036,7 @@
                     if (is2x2) {
                         // SALA 16x16: Renderizar los 8 segmentos de puertas/paredes en la caja de 2x2
                         const tileDef = appState.tiles.find(t => t.name === cell.tileName);
-                        let baseDoors16 = (tileDef && tileDef.doors) ? tileDef.doors : ['N1', 'N2', 'S1', 'S2', 'E1', 'E2', 'O1', 'O2'];
-                        if (baseDoors16.length > 0 && !baseDoors16.some(d => d.length === 2)) {
-                            const converted = [];
-                            if (baseDoors16.includes('N')) converted.push('N1', 'N2');
-                            if (baseDoors16.includes('S')) converted.push('S1', 'S2');
-                            if (baseDoors16.includes('E')) converted.push('E1', 'E2');
-                            if (baseDoors16.includes('O')) converted.push('O1', 'O2');
-                            baseDoors16 = converted;
-                        }
+                        const baseDoors16 = puertasBase16(tileDef);
                         const activeRoomDoors = getRotatedRoomDoors(baseDoors16, cell.rotation || 0);
 
                         // NORTE: N1 (izq: 25%) y N2 (der: 75%)
@@ -3048,6 +3143,7 @@
                 gridEl.appendChild(cellDiv);
             });
             renderFFSidebars();
+            renderObjetivoExpedicion();
         }
 
         // ============================================================
@@ -3416,15 +3512,10 @@
         }
 
         // Función matemática para calcular las puertas activas de un tile 8x8 según su rotación (0, 90, 180, 270)
+        // La rotación vive en el núcleo puro (KB.rotarPuertas) para que sea testeable.
         function getRotatedDoors(doors, rotDeg) {
             if (!doors) return ['N', 'S', 'E', 'O'];
-            const clockwiseOrder = ['N', 'E', 'S', 'O'];
-            const shift = Math.round((rotDeg % 360) / 90);
-            return doors.map(d => {
-                const idx = clockwiseOrder.indexOf(d);
-                if (idx === -1) return d;
-                return clockwiseOrder[(idx + shift) % 4];
-            });
+            return KB.rotarPuertas(doors, rotDeg);
         }
 
         // Obtener direcciones de entrada abierta hacia la celda (r, c)
@@ -3481,15 +3572,37 @@
             return incoming.length > 0;
         }
 
-        // Obtener la rotación óptima para que una nueva loseta conecte su puerta con el camino entrante
-        function getBestRotationForTile(tileDoors, incomingDirs) {
-            if (!tileDoors || !incomingDirs || incomingDirs.length === 0) return 0;
-            const rotations = [0, 90, 180, 270];
-            const matching = rotations.filter(rot => {
-                const rotated = getRotatedDoors(tileDoors, rot);
-                return incomingDirs.some(dir => rotated.includes(dir));
+        // Estado de cada vecino de una celda:
+        //   'niebla'  -> celda sin revelar (ahi puede seguir el camino)
+        //   'conecta' -> celda revelada con puerta abierta hacia esta celda
+        //   'muro'    -> celda revelada sin puerta, o fuera de la mesa
+        function estadoDeVecinos(r, c) {
+            const res = {};
+            const dirs = { N: [-1, 0], S: [1, 0], E: [0, 1], O: [0, -1] };
+            const incoming = getConnectingEntranceDirections(r, c);
+            Object.keys(dirs).forEach(d => {
+                const nr = r + dirs[d][0];
+                const nc = c + dirs[d][1];
+                if (nr < 0 || nr >= 6 || nc < 0 || nc >= 6) { res[d] = 'muro'; return; }
+                const cell = (appState.grid || []).find(x => x.row === nr && x.col === nc);
+                if (!cell || !cell.revealed) { res[d] = 'niebla'; return; }
+                res[d] = incoming.indexOf(d) >= 0 ? 'conecta' : 'muro';
             });
-            return matching.length > 0 ? matching[0] : 0;
+            return res;
+        }
+
+        // Rotación de la loseta: gana la que conecta con el camino entrante y
+        // después la que deja más puertas hacia la niebla (S6). Nunca "la
+        // primera que coincide": con losetas en T o en L esa eleccion dejaba
+        // la puerta mirando al lado equivocado y cerraba el camino.
+        function getBestRotationForTile(tileDoors, incomingDirs, vecinos) {
+            if (!tileDoors || !incomingDirs || incomingDirs.length === 0) return 0;
+            const res = KB.puntuarRotaciones({
+                doors: tileDoors,
+                incomingDirs: incomingDirs,
+                vecinos: vecinos || {}
+            });
+            return res ? res.rotacion : 0;
         }
 
         function handleCellClick(row, col) {
@@ -3532,32 +3645,139 @@
             openCellModal(targetCell.row, targetCell.col);
         }
 
-        // Encuentra todos los anclajes (orígenes) posibles donde cabe una sala 2x2 tocando (clickR, clickC)
-        function findValid2x2PlacementsForCell(clickR, clickC) {
-            const candidateOrigins = [
-                { r: clickR, c: clickC },         // clickR, clickC es cuadrante sup-izq
-                { r: clickR, c: clickC - 1 },     // clickR, clickC es cuadrante sup-der
-                { r: clickR - 1, c: clickC },     // clickR, clickC es cuadrante inf-izq
-                { r: clickR - 1, c: clickC - 1 }  // clickR, clickC es cuadrante inf-der
-            ];
-            const valid = [];
-            for (const origin of candidateOrigins) {
-                if (origin.r < 0 || origin.r > 4 || origin.c < 0 || origin.c > 4) continue;
-                const offsets = [[0, 0], [0, 1], [1, 0], [1, 1]];
-                let fits = true;
-                for (const [dr, dc] of offsets) {
-                    const checkR = origin.r + dr;
-                    const checkC = origin.c + dc;
-                    if (checkR === clickR && checkC === clickC) continue;
-                    const cell = appState.grid.find(c => c.row === checkR && c.col === checkC);
-                    if (!cell || cell.revealed) {
-                        fits = false;
-                        break;
+        // Puertas de una sala 16x16 en formato de 8 segmentos (N1/N2/S1/S2...).
+        // Si el catalogo las trae en formato simple (N/S/E/O), se expanden.
+        function puertasBase16(tile) {
+            let doors = (tile && tile.doors && tile.doors.length)
+                ? tile.doors
+                : ['N1', 'N2', 'S1', 'S2', 'E1', 'E2', 'O1', 'O2'];
+            if (!doors.some(d => d.length === 2)) {
+                const conv = [];
+                if (doors.includes('N')) conv.push('N1', 'N2');
+                if (doors.includes('S')) conv.push('S1', 'S2');
+                if (doors.includes('E')) conv.push('E1', 'E2');
+                if (doors.includes('O')) conv.push('O1', 'O2');
+                doors = conv;
+            }
+            return doors;
+        }
+
+        // Anclajes 2x2 LIBRES que tocan el camino revelado. Se buscan en toda
+        // la mesa y no solo alrededor de la celda clickeada: antes, si la
+        // celda no admitia un 2x2, la sala del plan degrada a pasillo y la
+        // mazmorra se quedaba sin salas (y sin trono) (S4).
+        function anclajesSalaLibres(favorito) {
+            const res = [];
+            const resLejos = [];
+            for (let r = 0; r <= 4; r++) {
+                for (let c = 0; c <= 4; c++) {
+                    const celdas = [[r, c], [r, c + 1], [r + 1, c], [r + 1, c + 1]];
+                    let libre = true;
+                    for (const [rr, cc] of celdas) {
+                        const cell = (appState.grid || []).find(x => x.row === rr && x.col === cc);
+                        if (!cell || cell.revealed) { libre = false; break; }
+                    }
+                    if (!libre) continue;
+                    // el anclaje tiene que tocar el camino revelado
+                    const tocaCamino = celdas.some(([rr, cc]) => isCellAdjacentToRevealedPath(rr, cc));
+                    if (tocaCamino) {
+                        res.push({ r: r, c: c });
+                    } else {
+                        // Sin ningun 2x2 junto al camino: la sala se coloca en el
+                        // hueco libre mas cercano. Perder la sala del trono seria
+                        // perder el objetivo de la expedicion.
+                        resLejos.push({ r: r, c: c, dist: distanciaAlCamino(r, c) });
                     }
                 }
-                if (fits) valid.push(origin);
             }
-            return valid;
+            const lista = res.length ? res : resLejos.sort((a, b) => a.dist - b.dist);
+            // el anclaje que contiene la celda clickeada va primero
+            if (favorito) {
+                const contiene = (a) => (favorito.r >= a.r && favorito.r <= a.r + 1 &&
+                                        favorito.c >= a.c && favorito.c <= a.c + 1) ? 0 : 1;
+                lista.sort((a, b) => contiene(a) - contiene(b));
+            }
+            return lista;
+        }
+
+        // Distancia (Manhattan) de un anclaje al camino revelado mas cercano.
+        function distanciaAlCamino(r, c) {
+            let min = 99;
+            for (const cell of (appState.grid || [])) {
+                if (!cell.revealed) continue;
+                const d = Math.abs(cell.row - r) + Math.abs(cell.col - c);
+                if (d < min) min = d;
+            }
+            return min;
+        }
+
+        // Capacidad real de la mesa: cuantos bloques 2x2 SIN SOLAPAR entran en
+        // el espacio libre. Es la medida que importa para el plan: una zona
+        // 3x3 libre son cuatro bloques solapados pero entra UNA sola sala.
+        // La app no deja que un pasillo se coma la capacidad que necesitan las
+        // salas que faltan (la del trono entre ellas) (S4/S8).
+        function capacidad2x2(excepto, extraOcupadas) {
+            const ocupadas = {};
+            (extraOcupadas || []).forEach(p => { ocupadas[p.r + ',' + p.c] = true; });
+            const usadas = {};
+            let n = 0;
+            for (let r = 0; r <= 4; r++) {
+                for (let c = 0; c <= 4; c++) {
+                    if (excepto && r === excepto.r && c === excepto.c) continue;
+                    const celdas = [[r, c], [r, c + 1], [r + 1, c], [r + 1, c + 1]];
+                    let libre = true;
+                    for (const [rr, cc] of celdas) {
+                        const k = rr + ',' + cc;
+                        if (ocupadas[k] || usadas[k]) { libre = false; break; }
+                        const cell = (appState.grid || []).find(x => x.row === rr && x.col === cc);
+                        if (!cell || cell.revealed) { libre = false; break; }
+                    }
+                    if (!libre) continue;
+                    n++;
+                    celdas.forEach(([rr, cc]) => { usadas[rr + ',' + cc] = true; });
+                }
+            }
+            return n;
+        }
+
+        // Salas del plan que todavia no se colocaron.
+        function salasPendientesDelPlan() {
+            return (appState.plan || []).filter(s => !s.completado && s.tipo === 'sala').length;
+        }
+
+        // Rotacion de la sala 16x16: devuelve la mejor y quantas conexiones
+        // abre con el camino (S6). Entre las que conectan gana la que deja
+        // mas puertas hacia la niebla.
+        function rotacionQueConectaSala(anc, baseDoors16) {
+            const offsets = [[0, 0], [0, 1], [1, 0], [1, 1]];
+            const sub = offsets.map(([dr, dc]) => {
+                const rr = anc.r + dr, cc = anc.c + dc;
+                return {
+                    r: rr, c: cc,
+                    incoming: getConnectingEntranceDirections(rr, cc),
+                    vecinos: estadoDeVecinos(rr, cc)
+                };
+            });
+            let mejor = null;
+            for (const rot of [0, 90, 180, 270]) {
+                const active = getRotatedRoomDoors(baseDoors16, rot);
+                let conexiones = 0, aNiebla = 0, aMuro = 0;
+                for (const s of sub) {
+                    const doors = getSubcellDoorsForRoom(anc.r, anc.c, s.r, s.c, active);
+                    for (const d of doors) {
+                        if (s.incoming.indexOf(d) >= 0) conexiones++;
+                        const estado = s.vecinos[d] || 'muro';
+                        if (estado === 'niebla') aNiebla++;
+                        else if (estado === 'muro') aMuro++;
+                    }
+                }
+                const res = {
+                    rot: rot, conexiones: conexiones, aNiebla: aNiebla, aMuro: aMuro,
+                    puntaje: conexiones * 100 + aNiebla * 10 - aMuro * 6
+                };
+                if (!mejor || res.puntaje > mejor.puntaje) mejor = res;
+            }
+            return mejor;
         }
 
         // --- PLAN DE EXPEDICIÓN (S8) ---
@@ -3565,9 +3785,39 @@
         // sala, pasillo, sala, pasillo... La última sala del plan es la sala del
         // trono y siempre trae al jefe de la misión (S9).
         function reiniciarPlanExpedicion() {
-            appState.plan = KB.buildExpeditionPlan({ salas: 5 });
+            // 4 salas (la última es el trono) con 2 pasillos entre ellas: es lo
+            // que entra siempre en la mesa 6x6. Con 5 salas la sala del trono se
+            // quedaba sin 2x2 libre y el objetivo se perdia (S4).
+            appState.plan = KB.buildExpeditionPlan({ salas: 4 });
+            appState.planVersion = 2;
             appState.planIndex = 0;
             return appState.plan;
+        }
+
+        // Migración v1.3: el plan viejo tenía 9 slots (sala, pasillo, sala...) y
+        // se agotaba a la mitad de la partida (después venía una racha de
+        // pasillos sin salas). El plan nuevo tiene 10 slots: 4 salas con 2
+        // pasillos entre ellas. Al migrar se conserva cuántos slots ya se
+        // habían completado (S4).
+        function migrarPlanExpedicion() {
+            const viejo = appState.plan;
+            const completados = (viejo || []).filter(s => s.completado).length;
+            reiniciarPlanExpedicion();
+            const nuevo = appState.plan;
+            for (let i = 0; i < completados && i < nuevo.length; i++) nuevo[i].completado = true;
+            appState.planIndex = Math.min(completados, nuevo.length);
+            return nuevo;
+        }
+
+        // Cuando el plan se agota (la sala del trono ya se.colocó) se extiende
+        // con un tramo de pasillos. Asi la mazmorra nunca queda en una racha
+        // interminable de pasillos y el DM puede seguir explorando (S4).
+        function extenderPlanExpedicion() {
+            const plan = appState.plan;
+            for (let i = 0; i < KB.PASILLOS_POR_SALA; i++) {
+                plan.push({ index: plan.length, tipo: 'pasillo', esTrono: false, completado: false });
+            }
+            return plan[plan.length - KB.PASILLOS_POR_SALA];
         }
 
         function siguienteSlotDelPlan() {
@@ -3577,7 +3827,7 @@
                 if (!slot.completado) return slot;
                 appState.planIndex++;
             }
-            return null;
+            return extenderPlanExpedicion();
         }
 
         function marcarSlotDelPlan(slot, fueSala) {
@@ -3590,6 +3840,28 @@
                 appState.corridorsSinceLastRoom = (appState.corridorsSinceLastRoom || 0) + 1;
             }
             appState.planIndex = Math.max(appState.planIndex, slot.index + 1);
+
+            // La sala del trono nunca se pierde: si degrado a pasillo (no
+            // quedaba un anclaje 2x2 libre) se reprograma al final del plan,
+            // asi el objetivo de la expedicion sigue existiendo (S4/S7).
+            if (!fueSala && slot.esTrono) reprogramarSalaDelTrono();
+        }
+
+        // Re-agenda la sala del trono al final del plan (el objetivo no se pierde).
+        function reprogramarSalaDelTrono() {
+            const plan = appState.plan;
+            if (!plan) return;
+            const hayTronoPendiente = plan.some(s => s.esTrono && !s.completado);
+            if (hayTronoPendiente) return;
+            plan.push({
+                index: plan.length,
+                tipo: 'sala',
+                esTrono: true,
+                numeroSala: plan.filter(s => s.tipo === 'sala').length + 1,
+                completado: false
+            });
+            addAdventureLog('👑', 'Sala del trono reprogramada',
+                'No quedaba un anclaje 2x2 libre para la sala del trono: se vuelve a agendar al final del plan.');
         }
 
         // Elige la sala 16x16 del plan: en orden progresivo, sin repetir, y la sala
@@ -3621,10 +3893,8 @@
             const env = appState.roomEnv || 'Caverna / Mazmorra';
             
             // 1. Salas 16x16: ya no hay tope de una por partida (el Excel planifica 6 salas por ambientación).
-            //    El límite real es el físico: cada sala necesita un anclaje 2x2 libre en la grilla.
-            // 2. Verificar si cabe físicamente una sala 2x2 en cualquiera de sus 4 anclajes posibles
-            const validRoomOrigins = findValid2x2PlacementsForCell(row, col);
-            const canFit2x2 = validRoomOrigins.length > 0;
+            //    El límite real es el físico: cada sala necesita un anclaje 2x2 libre en la grilla
+            //    que toque el camino revelado (ver anclajesSalaLibres).
 
             // 3. Filtrar mazo disponible por ambientación
             let pool = appState.tiles.filter(t => t.env === env);
@@ -3654,50 +3924,59 @@
             let finalRow = row;
             let finalCol = col;
 
-            // Garantizar la Sala 16x16: si cabe en cualquier anclaje conectable, aumentamos fuertemente la probabilidad
+            // La sala 16x16 se busca en CUALQUIER anclaje 2x2 libre que toque el
+            // camino revelado (no solo junto a la celda clickeada): antes la sala
+            // del plan degradaba a pasillo y la mazmorra se quedaba sin salas ni
+            // trono (S4).
             const incomingDirs = getConnectingEntranceDirections(row, col);
-            
-            if (canFit2x2 && room16Def) {
-                let baseDoors16 = room16Def.doors || ['N1', 'N2', 'S1', 'S2', 'E1', 'E2', 'O1', 'O2'];
-                if (baseDoors16.length > 0 && !baseDoors16.some(d => d.length === 2)) {
-                    const conv = [];
-                    if (baseDoors16.includes('N')) conv.push('N1', 'N2');
-                    if (baseDoors16.includes('S')) conv.push('S1', 'S2');
-                    if (baseDoors16.includes('E')) conv.push('E1', 'E2');
-                    if (baseDoors16.includes('O')) conv.push('O1', 'O2');
-                    baseDoors16 = conv;
-                }
+            const vecinosCelda = estadoDeVecinos(row, col);
+            let rotacionElegida = null;
 
-                // Buscar orígenes donde exista al menos una rotación que conecte con incomingDirs en la celda (row, col)
-                const viablePlacements = [];
-                for (const orig of validRoomOrigins) {
-                    for (const rot of [0, 90, 180, 270]) {
-                        const activeDoors = getRotatedRoomDoors(baseDoors16, rot);
-                        const subDoors = getSubcellDoorsForRoom(orig.r, orig.c, row, col, activeDoors);
-                        if (incomingDirs.some(dir => subDoors.includes(dir))) {
-                            viablePlacements.push({ orig, rot });
-                            break;
-                        }
+            if (quiereSala && room16Def) {
+                const baseDoors16 = puertasBase16(room16Def);
+                const anclajes = anclajesSalaLibres({ r: row, c: col });
+                const evaluadas = anclajes.map(anc => ({ anc: anc, res: rotacionQueConectaSala(anc, baseDoors16) }));
+                const conectan = evaluadas.filter(e => e.res && e.res.conexiones > 0);
+                // Si ninguna rotacion conecta, la sala se coloca igual (el plan
+                // promete sala y la del trono es el objetivo): el DM la gira en
+                // la mesa fisica.
+                const usable = conectan.length ? conectan : evaluadas;
+                if (usable.length > 0) {
+                    // El anclaje NO se elige al azar: gana el que deja el camino
+                    // mas abierto y el que menos fragmenta la mesa (asi quedan
+                    // 2x2 libres para las salas que faltan). Con un anclaje al
+                    // azar la sala se colocaba en un rincon y el camino se
+                    // cerraba (S6).
+                    for (const e of usable) {
+                        e.capacidad = capacidad2x2(e.anc);
                     }
-                }
-
-                // El plan manda: si el slot es una sala, se coloca. Ya no existe el
-                // sorteo de "roomChance" (por eso salían más salas que pasillos).
-                // Gate: sólo necesita espacio físico (validRoomOrigins). El viablePlacements
-                // es best-effort para elegir el mejor anclaje, pero no bloquea la sala.
-                const gatingPool = viablePlacements.length > 0 ? viablePlacements : validRoomOrigins.map(o => ({ orig: o, rot: 0 }));
-                if (gatingPool.length > 0) {
-                    const pick = gatingPool[rng.int(0, gatingPool.length - 1)];
+                    const celdaClic = { r: row, c: col };
+                    const contiene = (e) => (celdaClic.r >= e.anc.r && celdaClic.r <= e.anc.r + 1 &&
+                                             celdaClic.c >= e.anc.c && celdaClic.c <= e.anc.c + 1) ? 0 : 1;
+                    // Primero el anclaje que contiene la celda clickeada (la sala
+                    // va donde el DM señaló); entre ellos, el que deja la mesa
+                    // más compacta.
+                    usable.sort((a, b) => (contiene(a) - contiene(b)) ||
+                                           (b.capacidad - a.capacidad));
+                    const top = usable.filter(e => contiene(e) === contiene(usable[0]) &&
+                                                  e.region === usable[0].region &&
+                                                  e.capacidad === usable[0].capacidad);
+                    const pick = top[rng.int(0, top.length - 1)];
                     chosen = room16Def;
-                    finalRow = pick.orig.r;
-                    finalCol = pick.orig.c;
+                    finalRow = pick.anc.r;
+                    finalCol = pick.anc.c;
+                    rotacionElegida = pick.res.rot;
+                    if (!conectan.length) {
+                        addAdventureLog('⚠️', 'Sala sin conexión directa',
+                            `La sala se colocó en (${finalRow},${finalCol}) sin puerta alineada con el camino: girá la loseta en la mesa.`);
+                    }
                 }
             }
 
             if (!chosen) {
                 // Filtrar salas 16x16
                 let hallwayPool = pool.filter(t => t.size !== '16x16' && !t.type.includes('16x16') && !t.name.toLowerCase().includes('trono'));
-                
+
                 // Priorizar losetas ramificadas (cruces en T o giros) si quedan pocas salidas abiertas para que nunca se cierre el camino prematuramente
                 const currentOpenExplorables = appState.grid.filter(c => !c.revealed && isCellAdjacentToRevealedPath(c.row, c.col)).length;
                 if (currentOpenExplorables <= 2) {
@@ -3705,46 +3984,74 @@
                     if (branching.length > 0) hallwayPool = branching;
                 }
 
-                chosen = hallwayPool.length > 0 ? hallwayPool[rng.int(0, hallwayPool.length - 1)] : null;
-
-                // Si el mazo de esta ambientación se agotó, NO se coloca una loseta de
-                // otra ambientación (era lo que hacía aparecer arte de interior en el
-                // exterior): se avisa y la casilla queda sin revelar.
-                if (!chosen) {
+                if (!hallwayPool.length) {
+                    // Si el mazo de esta ambientación se agotó, NO se coloca una loseta de
+                    // otra ambientación (era lo que hacía aparecer arte de interior en el
+                    // exterior): se avisa y la casilla queda sin revelar.
                     addAdventureLog('⚠️', 'Sin losetas disponibles', `No quedan losetas de "${env}" en el catálogo. Revisá el catálogo de tiles (Ajustes → Sincronizar Catálogo).`);
                     renderTabletopMatrix();
                     saveToLocalStorage();
                     return;
                 }
+
+                // Reserva de espacio: un pasillo no puede comerse los 2x2 que
+                // necesitan las salas que faltan. Si lo hiciera, la sala del
+                // trono (o la que falte) se quedaria sin sitio y el objetivo de
+                // la expedicion seria imposible (S4/S8).
+                const salasPendientes = salasPendientesDelPlan();
+                const esSlotDePasillo = !slot || slot.tipo === 'pasillo';
+                if (esSlotDePasillo && salasPendientes > 0) {
+                    const capacidadDespues = capacidad2x2(null, [{ r: row, c: col }]);
+                    if (capacidadDespues === 0) {
+                        addAdventureLog('⚠️', 'Mesa sin espacio',
+                            `No queda ningún espacio 2×2 para las ${salasPendientes} sala(s) que faltan (la sala del trono entre ellas): la loseta no se coloca. Reiniciá la mesa o explorá hacia otro lado.`);
+                        renderTabletopMatrix();
+                        saveToLocalStorage();
+                        return;
+                    }
+                }
+
+                // La loseta se elige entre las que dejan el camino más abierto (S6):
+                // se puntúan con la misma regla de rotación y se sortea entre las
+                // mejores, así la mazmorra no se queda cerrada.
+                const puntuadas = hallwayPool.map(t => ({
+                    tile: t,
+                    res: KB.puntuarRotaciones({
+                        doors: t.doors || ['N', 'S'],
+                        incomingDirs: incomingDirs,
+                        vecinos: vecinosCelda
+                    })
+                }));
+                const mejorPuntaje = puntuadas.reduce((max, p) => Math.max(max, p.res.puntaje), -Infinity);
+                const mejores = puntuadas.filter(p => p.res.puntaje === mejorPuntaje);
+                const pick = mejores[rng.int(0, mejores.length - 1)];
+                chosen = pick.tile;
+                rotacionElegida = pick.res.rotacion;
+
                 // El slot de sala que no se pudo cumplir degrada a pasillo: así nunca
                 // quedan dos salas seguidas.
-                if (slot && slot.tipo === 'sala') slot.degradadoAPasillo = true;
+                if (slot && slot.tipo === 'sala') {
+                    slot.degradadoAPasillo = true;
+                    addAdventureLog('⚠️', 'Sala sin espacio 2x2',
+                        `No quedaba un anclaje 2x2 libre junto al camino: la sala ${slot.numeroSala} del plan quedó como pasillo.`);
+                }
             }
 
-            // 4. Calcular rotación óptima para conectar con la puerta de entrada
+            // 4. Rotación de la loseta: la que conecta con el camino entrante y
+            //    deja más puertas hacia la niebla (S6).
             const is16 = chosen.size === '16x16' || chosen.type.includes('16x16');
             let autoRot = 0;
             if (is16) {
-                let baseDoors16 = chosen.doors || ['N1', 'N2', 'S1', 'S2', 'E1', 'E2', 'O1', 'O2'];
-                if (baseDoors16.length > 0 && !baseDoors16.some(d => d.length === 2)) {
-                    const conv = [];
-                    if (baseDoors16.includes('N')) conv.push('N1', 'N2');
-                    if (baseDoors16.includes('S')) conv.push('S1', 'S2');
-                    if (baseDoors16.includes('E')) conv.push('E1', 'E2');
-                    if (baseDoors16.includes('O')) conv.push('O1', 'O2');
-                    baseDoors16 = conv;
-                }
-                const rots = [0, 90, 180, 270];
-                for (const r of rots) {
-                    const activeRoomDoors = getRotatedRoomDoors(baseDoors16, r);
-                    const subDoors = getSubcellDoorsForRoom(finalRow, finalCol, row, col, activeRoomDoors);
-                    if (incomingDirs.some(dir => subDoors.includes(dir))) {
-                        autoRot = r;
-                        break;
-                    }
+                if (rotacionElegida != null) {
+                    autoRot = rotacionElegida;
+                } else {
+                    const resSala = rotacionQueConectaSala({ r: finalRow, c: finalCol }, puertasBase16(chosen));
+                    autoRot = resSala ? resSala.rot : 0;
                 }
             } else {
-                autoRot = getBestRotationForTile(chosen.doors || ['N', 'S'], incomingDirs);
+                autoRot = (rotacionElegida != null)
+                    ? rotacionElegida
+                    : getBestRotationForTile(chosen.doors || ['N', 'S'], incomingDirs, vecinosCelda);
             }
 
             placeRevealedTileOnCell(finalRow, finalCol, chosen, autoRot, slot);
@@ -3760,15 +4067,29 @@
             if (!tile) return;
 
             const is16 = tile.size === '16x16' || tile.type.includes('16x16');
-            const randomTokens = generateRandomTileTokens(slot, is16, row + ',' + col);
-            
+
+            // El slot del plan manda en las salas: una loseta 16x16 cumple el
+            // slot de sala (con el jefe de la mision si es el trono) y una 8x8
+            // se juega como pasillo, aunque el slot pendiente fuera una sala
+            // (esa sala degrada a pasillo y queda avisada) (S8).
+            const slotReal = slot || siguienteSlotDelPlan();
+            const slotTokens = is16
+                ? slotReal
+                : { tipo: 'pasillo', esTrono: false, index: slotReal ? slotReal.index : 0 };
+            const randomTokens = generateRandomTileTokens(slotTokens, is16, row + ',' + col);
+
             let rot = 0;
             if (forcedRotation !== undefined) {
                 rot = forcedRotation;
             } else {
                 const incomingDirs = getConnectingEntranceDirections(row, col);
-                const tileDoors = is16 ? ['N', 'S', 'E', 'O'] : (tile.doors || ['N', 'S']);
-                rot = getBestRotationForTile(tileDoors, incomingDirs);
+                const vecinos = estadoDeVecinos(row, col);
+                if (is16) {
+                    const resSala = rotacionQueConectaSala({ r: row, c: col }, puertasBase16(tile));
+                    rot = resSala ? resSala.rot : 0;
+                } else {
+                    rot = getBestRotationForTile(tile.doors || ['N', 'S'], incomingDirs, vecinos);
+                }
             }
 
             if (is16) {
@@ -3786,7 +4107,7 @@
 
             appState.exploredRooms = (appState.exploredRooms || 0) + 1;
             // El plan de expedición avanza con cada loseta revelada (S8).
-            marcarSlotDelPlan(slot, is16);
+            marcarSlotDelPlan(slotReal, is16);
             renderTabletopMatrix();
             saveToLocalStorage();
 
@@ -3808,7 +4129,7 @@
             originCell.size = '16x16';
             originCell.rotation = rot;
             originCell.isRoomChild = false;
-            originCell.tokens = tokens || generateRandomTileTokens(true);
+            originCell.tokens = tokens || generateRandomTileTokens({ tipo: 'sala', esTrono: false }, true, 'sala' + r + ',' + c);
 
             // Las 3 celdas adyacentes pasan a ser hijas de la sala 2x2
             const childOffsets = [[0, 1], [1, 0], [1, 1]];
@@ -4022,10 +4343,10 @@
             const ed = toks.enemyData;
             const copias = (toks.enemyGroup && toks.enemyGroup.length) ? toks.enemyGroup : (ed && ed.enemyGroup) ? ed.enemyGroup : [];
             if (!copias.length) { cont.innerHTML = ''; return; }
-            const ops = KB.quickDamageOptions({
-                dmgMin: (ed && ed.dmgMin != null) ? ed.dmgMin : copias[0].atqMin,
-                dmgMax: (ed && ed.dmgMax != null) ? ed.dmgMax : copias[0].atqMax
-            });
+            // Botones de daño con valores FIJOS: el DM tira los dados en la
+            // mesa y marca ese número (S2). El rango real de la carta está en
+            // la ficha del enemigo, arriba.
+            const ops = KB.quickDamageOptions();
             cont.innerHTML = copias.map((c, i) => {
                 const vivo = c.alive !== false;
                 const pct = vivo ? Math.round((c.vida / (c.vidaMax || 1)) * 100) : 0;
@@ -4098,7 +4419,12 @@
                 document.getElementById('enemy-card-title').textContent = ed.isBoss ? '¡Jefe de Sala!' : 'Enemigo en la loseta';
                 document.getElementById('enemy-card-name').textContent = ed.name;
                 document.getElementById('enemy-card-img').src = ed.img || './imagenes/Cartas/ene-espectro.webp';
-                document.getElementById('enemy-card-stats').textContent = `Atq: ${ed.atq} | Def: ${ed.def}`;
+                // El daño y la vida son los de la carta, por miniatura (S1): el
+                // grupo se muestra aparte para poder compararlo con la carta.
+                const grupo = (toks.enemyGroup && toks.enemyGroup.length) ? toks.enemyGroup : [];
+                const nCopias = grupo.length || (ed.copies || 1);
+                document.getElementById('enemy-card-stats').textContent =
+                    `Atq: ${ed.atq}${nCopias > 1 ? ' (por miniatura)' : ''} | Def: ${ed.def}`;
                 // Ficha extendida (Excel): categoría, energía, movimiento, ataque base, modificadores y efecto
                 const dParts = [];
                 if (ed.category) dParts.push(ed.category);
@@ -4114,7 +4440,14 @@
                 document.getElementById('enemy-card-effect').innerHTML =
                     (mods.length ? `<div>${mods.join(' | ')}</div>` : '') +
                     (ed.effect ? `<div><strong class="text-[#c9a227]">Efecto:</strong> ${ed.effect}</div>` : '');
-                document.getElementById('enemy-hp-text').textContent = `${ed.currentHp} / ${ed.maxHp} HP` + (ed.vidaCarta != null && ed.vidaCarta !== ed.maxHp ? ` · carta ${ed.vidaCarta}` : '');
+                const vidaCarta = (ed.vidaCarta != null) ? ed.vidaCarta : ed.maxHp;
+                let hpTexto = `${ed.currentHp} / ${ed.maxHp} HP`;
+                if (nCopias > 1) {
+                    hpTexto += ` · carta ${nCopias} × ${vidaCarta}`;
+                } else if (ed.vidaCarta != null && ed.vidaCarta !== ed.maxHp) {
+                    hpTexto += ` · carta ${ed.vidaCarta}`;
+                }
+                document.getElementById('enemy-hp-text').textContent = hpTexto;
                 
                 const pct = Math.round((ed.currentHp / ed.maxHp) * 100);
                 const hpBar = document.getElementById('enemy-hp-bar');
@@ -4426,7 +4759,10 @@
                     let c = activeModalCell.col;
                     if (r >= 5) r = 4;
                     if (c >= 5) c = 4;
-                    apply2x2RoomToGrid(r, c, tile.name, tile.img, activeModalCell.rotation || 0);
+                    // La sala asignada a mano tambien trae sus tokens (S8): antes
+                    // quedaba sin enemigos ni trampas.
+                    const tokens = generateRandomTileTokens({ tipo: 'sala', esTrono: false }, true, 'manual' + r + ',' + c);
+                    apply2x2RoomToGrid(r, c, tile.name, tile.img, activeModalCell.rotation || 0, tokens);
                 } else {
                     // Si era sala 2x2, liberar hijos
                     if (activeModalCell.size === '16x16') {
@@ -4963,9 +5299,16 @@
             if (appState.grid) {
                 const startCell = appState.grid.find(c => c.revealed && c.tileName && c.tileName.toLowerCase().includes('entrada'));
                 if (startCell) {
-                    const entDef = appState.tiles.find(t => t.name.toLowerCase().includes('entrada'));
+                    const entDef = losetaDeEntrada();
                     if (entDef) {
-                        startCell.rotation = getStartRotationForEntrance({ r: startCell.row, c: startCell.col }, entDef.doors);
+                        startCell.rotation = getStartRotationForEntrance({ r: startCell.row, c: startCell.col }, entDef.doors || ['O']);
+                        // Con la ambientación activa ya cargada, la entrada
+                        // correcta es la de esa ambientación (S5).
+                        const exploradas = appState.grid.filter(c => c.revealed && !c.isRoomChild).length;
+                        if (exploradas <= 1) {
+                            startCell.tileName = entDef.name;
+                            startCell.tileImg = entDef.img;
+                        }
                     }
                 }
             }
@@ -5064,6 +5407,7 @@
             appState.misionJefe = nombre;
             saveToLocalStorage();
             renderMisionJefe();
+            renderObjetivoExpedicion();
             addAdventureLog('👑', 'Jefe de misión elegido', nombre + ' es el objetivo principal: aparece en la sala del trono.');
         }
 
@@ -5521,7 +5865,7 @@
             for (let c = 4; c >= 0; c--) perim.push({ r: 5, c: c });
             for (let r = 4; r >= 1; r--) perim.push({ r: r, c: 0 });
 
-            const entradaDef = (appState.tiles || []).find(t => t.name.toLowerCase().includes('entrada')) || DEFAULT_TILES[0];
+            const entradaDef = losetaDeEntrada(env);
             const bases = [];
             for (let i = 0; i < n; i++) {
                 const pos = perim[Math.round(i * perim.length / n) % perim.length];
@@ -5708,7 +6052,7 @@
             if (tabId === 'tabletop') renderTabletopMatrix();
             else if (tabId === 'bestiary') renderEntities();
             else if (tabId === 'tiles') renderTiles();
-            else if (tabId === 'settings') { updateSettingsStatsUI(); renderEventosAuto(); renderIncidencias(); renderAvisosCatalogo(); renderVersionInfo(); }
+            else if (tabId === 'settings') { updateSettingsStatsUI(); renderEventosAuto(); renderEscaladoVida(); renderIncidencias(); renderAvisosCatalogo(); renderVersionInfo(); }
             else if (tabId === 'log') { renderMisiones(); renderMazoEventos(); renderMisionJefe(); }
             else if (tabId === 'market') renderMarket();
         }
@@ -5780,7 +6124,7 @@
             // 3b. Aplicar el catálogo de cartas (enemigos, equipo, habilidades, misiones).
             aplicarCatalogoDeCartas(catalogoCartas);
             // 3c. El plan de expedición y el mercado se arman con la semilla de campaña.
-            if (!appState.plan || !appState.plan.length) reiniciarPlanExpedicion();
+            if (!appState.plan || !appState.plan.length || appState.planVersion !== 2) migrarPlanExpedicion();
             if (!appState.mercado || !appState.mercado.equipo || !appState.mercado.equipo.length) generarMercado();
             // 4. Restaurar la vista del mapa (zoom y paneo guardados) y activar los gestos.
             restoreMapView();
@@ -5791,6 +6135,7 @@
             renderMazoEventos();
             renderIncidencias();
             renderEventosAuto();
+            renderEscaladoVida();
             renderAvisosCatalogo();
             renderVersionInfo();
 
