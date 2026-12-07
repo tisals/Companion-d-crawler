@@ -1402,6 +1402,7 @@
             else hechas.splice(i, 1);
             saveToLocalStorage();
             renderMisiones();
+            renderObjetivoExpedicion();   // el cartel de objetivo muestra la misión en curso
         }
 
         function renderMisiones() {
@@ -2767,6 +2768,68 @@
             return !!(appState.tronoAlcanzado || jefeEnLaMesa());
         }
 
+        // La misión de campaña en curso (la primera sin marcar). Es el objetivo
+        // REAL del juego: la sala del trono es solo el objetivo estructural del
+        // laberinto (S7).
+        function misionEnCurso() {
+            const hechas = misionesHechas();
+            const lista = misionesCatalogo();
+            for (let i = 0; i < lista.length; i++) {
+                if (hechas.indexOf(lista[i].num) === -1) return lista[i];
+            }
+            return null;
+        }
+
+        // Nombre de la loseta que sera la sala del trono, para que el objetivo
+        // sea concreto: en Exterior es el Muelle, en la mazmorra la Camara del
+        // Trono Maldita.
+        function nombreDeLaSalaDelTrono() {
+            const env = appState.roomEnv || 'Caverna / Mazmorra';
+            const salas = (appState.tiles || []).filter(function (t) {
+                return (t.size === '16x16' || (t.type && t.type.indexOf('16x16') >= 0)) && t.env === env;
+            });
+            const trono = salas.filter(function (t) { return /trono|muelle/i.test(t.name); });
+            return trono.length ? trono[0].name : '';
+        }
+
+        // Estado de la expedicion: si la mesa se lleno, si no queda camino o si
+        // no hay espacio para las salas que faltan. Cuando la expedicion se
+        // cierra, la app tiene que ofrecer ALTERNATIVAS: si no, el grupo se
+        // aburre y abandona (S7).
+        function estadoDeLaExpedicion() {
+            const grid = appState.grid || [];
+            const libres = grid.filter(function (c) { return !c.revealed; });
+            const conCamino = grid.filter(function (c) {
+                return !c.revealed && isCellAdjacentToRevealedPath(c.row, c.col);
+            });
+            const salasPendientes = salasPendientesDelPlan();
+            return {
+                libres: libres.length,
+                conCamino: conCamino.length,
+                mesaLlena: libres.length === 0,
+                sinCamino: libres.length > 0 && conCamino.length === 0,
+                sinEspacio: salasPendientes > 0 && capacidad2x2(null) === 0
+            };
+        }
+
+        // Botones de alternativa para cuando la expedicion se cierra (S7).
+        function alternativasDeLaExpedicion(estado) {
+            if (!estado.mesaLlena && !estado.sinCamino && !estado.sinEspacio) return '';
+            let motivo;
+            if (estado.mesaLlena) motivo = 'La mesa está completa: no queda por dónde seguir explorando.';
+            else if (estado.sinCamino) motivo = 'No queda ninguna puerta abierta hacia la niebla: el camino se cerró.';
+            else motivo = 'No queda espacio 2×2 para las salas que faltan: la expedición no puede seguir.';
+            return `
+                <div class="text-[9px] text-amber-300 mt-1 leading-snug">⚠️ ${motivo}</div>
+                <div class="flex flex-wrap items-center gap-1 mt-1.5">
+                    <button onclick="resetTabletopGrid()" class="px-2 py-1 rounded text-[9px] font-bold bg-[#c9a227] text-black">🔄 Nueva expedición</button>
+                    <button onclick="document.getElementById('roomEnv').focus()" class="px-2 py-1 rounded text-[9px] font-bold bg-[#1c1c24] text-[#c9a227] border border-[#8a7020]">🗺️ Cambiar ambientación</button>
+                    <button onclick="switchTab('market')" class="px-2 py-1 rounded text-[9px] font-bold bg-[#1c1c24] text-[#c9a227] border border-[#8a7020]">🏪 Mercado</button>
+                    <button onclick="switchTab('log')" class="px-2 py-1 rounded text-[9px] font-bold bg-[#1c1c24] text-[#c9a227] border border-[#8a7020]">📜 Misiones</button>
+                </div>
+            `;
+        }
+
         // Cartel de objetivo de la expedición (S7): durante la partida hay que
         // saber cuál es el objetivo, cuánto falta y cuál es el próximo paso.
         function renderObjetivoExpedicion() {
@@ -2779,19 +2842,27 @@
             const reveladas = (appState.grid || []).filter(c => c.revealed && !c.isRoomChild).length;
             const completados = plan.filter(s => s.completado).length;
             const tronoPendiente = !tronoAlcanzado();
+            const estado = estadoDeLaExpedicion();
+            const libres = estado.libres;
+
+            // La sala del trono tiene nombre propio (Muelle en Exterior): el
+            // objetivo tiene que ser concreto para el grupo.
+            const nombreTrono = nombreDeLaSalaDelTrono();
+            const trono = nombreTrono
+                ? `la <strong class="text-[#c9a227]">sala del trono (${escaparJs(nombreTrono)})</strong>`
+                : `la <strong class="text-[#c9a227]">sala del trono</strong>`;
 
             // El objetivo no puede prometer una sala que la app ya no puede
             // colocar: si no queda ningun 2x2 libre, la sala del trono no entra
             // y el DM tiene que saberlo (S4/S7).
-            const libres = (appState.grid || []).filter(c => !c.revealed).length;
-            const sinEspacio = tronoPendiente && capacidad2x2(null) === 0;
+            const sinEspacio = tronoPendiente && estado.sinEspacio;
 
             const objetivo = tronoPendiente
                 ? (sinEspacio
-                    ? `<strong class="text-rose-300">⚠️ La sala del trono no entra</strong> <span class="text-[#9a9690]">no queda un 2×2 libre en la mesa: reiniciá la mesa para seguir</span>`
+                    ? `<strong class="text-rose-300">⚠️ La sala del trono no entra</strong> <span class="text-[#9a9690]">no queda un 2×2 libre en la mesa: abajo tenés las alternativas</span>`
                     : (jefe
-                        ? `Llegar a la <strong class="text-[#c9a227]">sala del trono</strong> y derrotar a <strong class="text-rose-300">${escaparJs(jefe)}</strong>`
-                        : `Llegar a la <strong class="text-[#c9a227]">sala del trono</strong> <span class="text-[#9a9690]">(elegí el jefe en Bitácora)</span>`))
+                        ? `Llegar a ${trono} y derrotar a <strong class="text-rose-300">${escaparJs(jefe)}</strong>`
+                        : `Llegar a ${trono} <span class="text-[#9a9690]">(elegí el jefe en Bitácora)</span>`))
                 : `✅ <strong class="text-emerald-300">Objetivo alcanzado</strong>: la sala del trono ya está revelada${jefe ? ' — derrotá a ' + escaparJs(jefe) : ''}`;
 
             const siguiente = resumen.siguiente
@@ -2805,17 +2876,29 @@
                 ? `<div class="text-[9px] text-amber-300 mt-1 leading-snug">⚠️ La mesa es de "${ambienteMesa}" y la ambientación activa es "${appState.roomEnv}". Tocá <strong>Reiniciar Mesa</strong> para que las losetas y la entrada sean de la ambientación activa.</div>`
                 : '';
 
+            // La mision de campana es el objetivo real del juego: va arriba de
+            // todo, con su texto y un tick para marcarla.
+            const mision = misionEnCurso();
+            const bloqueMision = mision
+                ? `<div class="flex items-start justify-between gap-2">
+                       <span class="text-[11px] text-white leading-snug"><strong class="text-[#c9a227]">Misión ${mision.num}:</strong> ${escaparJs(mision.texto)}</span>
+                       <button onclick="toggleMision(${mision.num})" class="shrink-0 px-1.5 py-0.5 rounded text-[9px] font-bold bg-[#1c1c24] text-emerald-300 border border-emerald-800" title="Marcar la misión como hecha">✓</button>
+                   </div>`
+                : `<div class="text-[11px] text-emerald-300 leading-snug">✅ Todas las misiones de campaña están hechas</div>`;
+
             el.innerHTML = `
                 <div class="flex items-center justify-between gap-2">
                     <span class="font-bold text-[#c9a227] text-[11px]">🎯 Objetivo</span>
                     <span class="text-[9px] text-[#9a9690]">Plan ${completados}/${plan.length} losetas</span>
                 </div>
-                <div class="text-[11px] text-[#e8e6e3] mt-0.5 leading-snug">${objetivo}</div>
+                <div class="mt-0.5">${bloqueMision}</div>
+                <div class="text-[10px] text-[#9a9690] mt-0.5 leading-snug">En la mazmorra: ${objetivo}</div>
                 <div class="text-[9px] text-[#9a9690] mt-1 flex items-center justify-between gap-2">
                     <span>Próximo: <strong class="text-white">${siguiente}</strong></span>
                     <span>Salas ${salasColocadas}/${resumen.salas || 0} · Losetas ${reveladas} · Libres ${libres}</span>
                 </div>
                 ${avisoAmbiente}
+                ${alternativasDeLaExpedicion(estado)}
             `;
         }
 
@@ -3952,6 +4035,9 @@
             // Si la partida quedó con el trono como único paso pendiente, se
             // re-arma el tramo previo: el objetivo no puede salir de primera.
             asegurarCaminoAlTrono();
+            // Y si el plan da el trono por hecho pero el jefe no está en la mesa,
+            // se rearma: el objetivo tiene que ser alcanzable.
+            rearmarTronoSiFalta();
             return nuevo;
         }
 
@@ -3966,8 +4052,23 @@
             return plan[plan.length - KB.PASILLOS_POR_SALA];
         }
 
+        // Si el objetivo sigue pendiente (el jefe no esta en la mesa) pero el plan
+        // da la sala del trono por hecha, se rearma: el plan tiene que poder
+        // colocar la sala del trono de verdad (S7).
+        function rearmarTronoSiFalta() {
+            const plan = appState.plan;
+            if (!plan || !plan.length) return false;
+            const trono = plan.find(s => s.esTrono);
+            if (!trono) return false;
+            if (!trono.completado || tronoAlcanzado()) return false;
+            trono.completado = false;
+            asegurarCaminoAlTrono();
+            return true;
+        }
+
         function siguienteSlotDelPlan() {
             if (!appState.plan || !appState.plan.length) reiniciarPlanExpedicion();
+            rearmarTronoSiFalta();
             while (appState.planIndex < appState.plan.length) {
                 const slot = appState.plan[appState.planIndex];
                 if (!slot.completado) {
