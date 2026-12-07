@@ -57,12 +57,15 @@ Ejemplos:
 
 En la app:
 
-- **En el modal de una celda** y **en la ficha de un enemigo**: botón **🐞 Reportar**.
-  Se abre una caja de texto y se guarda la incidencia con el contexto automático
-  (celda + tile, o enemigo + stats que muestra el app en ese momento).
+- **En la ficha de un enemigo** (pestaña Bestiario): botón **🐞**. Se abre una caja de texto y
+  se guarda la incidencia con el contexto automático (enemigo + stats que muestra el app en ese
+  momento).
 - Todas las incidencias quedan listadas en **Ajustes & PWA → 🐞 Incidencias**.
 - **Exportar incidencias** genera un archivo `.md` con la lista completa: se manda tal
   cual y de ahí salen las tareas de la v1.1.
+
+> En la v1.3 el botón **🐞 Reportar se sacó de la consola de la celda** (junto a "Cerrar
+> Consola"): durante la partida no aporta nada y ocupaba lugar al lado de la acción principal.
 
 Durante la partida: reportá y seguí jugando. No hace falta parar.
 
@@ -110,16 +113,18 @@ Objetivo: verificar los cambios de la v1.2 contra la app y contra el tablero fí
 | # | Qué mirar | OK cuando |
 |---|-----------|-----------|
 | 1 | Ambientación **Exterior** y una loseta nueva | aparece el arte exterior, nunca el del interior |
-| 2 | Daño a un monstruo | el botón **-1** y el input "Aplicar" permiten marcar 12 exactos |
-| 3 | Ficha del enemigo | la vida muestra `carta N` cuando hay escalado por jugadores |
-| 4 | Última fila de la app | el menú inferior **no** tapa las estadísticas |
-| 5 | Pestaña **Mercado** | 3 a 5 de equipo y 3 a 5 de habilidades con precio en oro; comprar y equipar cambia la defensa del héroe |
-| 6 | Enemigo con `Cantidad = 2` (Elementales) | aparecen 2 fichas; al matar una, la otra sigue viva |
-| 7 | Registrar mobiliario dos veces | no sale el mismo ítem dos veces; el Armero en Ruinas suma **+5 Defensa** |
-| 8 | Explorar 5 salas | entre sala y sala hay siempre un pasillo |
-| 9 | La quinta sala | trae al jefe de la misión elegido; no se repite la misma carta `Principal` |
-| 10 | Revelar una loseta | **no** aparece ningún evento solo; el HUD muestra Oro, AP y Peligro con etiqueta |
-| 11 | Modo Competitivo con 6 jugadores | mapa completo desde el inicio, 6 bases y 20 puntos de despliegue por jugador |
+| 2 | Ambientación **Exterior** y la **primera** loseta (la entrada) | también es exterior: `ENTRADA-SALIDA ext` |
+| 3 | Daño a un monstruo | los botones son **-1, -5, -10, -20** (valores fijos) + input "Aplicar" |
+| 4 | Ficha del enemigo | `Atq: 10-12 (por miniatura)` y `18 / 18 HP · carta 4 × 18`: la vida es la de la carta |
+| 5 | Última fila de la app | el menú inferior **no** tapa las estadísticas |
+| 6 | Pestaña **Mercado** | 3 a 5 de equipo y 3 a 5 de habilidades con precio en oro; comprar y equipar cambia la defensa del héroe |
+| 7 | Enemigo con `Cantidad = 2` (Elementales) | aparecen 2 fichas; al matar una, la otra sigue viva |
+| 8 | Registrar mobiliario dos veces | no sale el mismo ítem dos veces; el Armero en Ruinas suma **+5 Defensa** |
+| 9 | Explorar la mazmorra | el cartel **🎯 Objetivo** dice el objetivo, el próximo paso y las salas que faltan |
+| 10 | Explorar la mazmorra | entre sala y sala hay 2 pasillos como máximo; **nunca** una racha de pasillos sin sala |
+| 11 | La última sala | trae al jefe de la misión elegido; no se repite la misma carta `Principal` |
+| 12 | Revelar una loseta | **no** aparece ningún evento solo; el HUD muestra Oro, AP y Peligro con etiqueta |
+| 13 | Modo Competitivo con 6 jugadores | mapa completo desde el inicio, 6 bases y 20 puntos de despliegue por jugador |
 
 ### 7.3 Si algo falla
 
