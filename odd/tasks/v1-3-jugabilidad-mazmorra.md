@@ -183,6 +183,17 @@ trono no es el primero); partida nueva → el trono es el slot 10 de 10; jefe ya
 alcanzado"; tras reiniciar la mesa → vuelve a "Llegar a la sala del trono…" con 1 loseta
 revelada. Versión 1.3.1 + cache v29.
 
+### L7 — Cuarto pase: el plan decía que el trono ya estaba (2026-12-06)
+
+Con el objetivo saliendo del tablero (L6), apareció un caso más: una partida vieja tiene el
+plan **agotado** (el slot del trono marcado como hecho) y **sin jefe en la mesa** → el cartel
+decía "llegar a la sala del trono" pero el plan no iba a colocar nunca esa sala: el objetivo
+era inalcanzable.
+
+Ahora `rearmarTronoSiFalta()`: si el objetivo sigue pendiente y el plan da el trono por
+hecho, se rearma (y se re-arma también el tramo previo). Verificado: pendientes
+`[sala, pasillo, pasillo, sala(TRONO)]` → el próximo paso es una sala, no el trono.
+
 ---
 
 ## Log

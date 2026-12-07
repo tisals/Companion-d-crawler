@@ -3952,6 +3952,9 @@
             // Si la partida quedó con el trono como único paso pendiente, se
             // re-arma el tramo previo: el objetivo no puede salir de primera.
             asegurarCaminoAlTrono();
+            // Y si el plan da el trono por hecho pero el jefe no está en la mesa,
+            // se rearma: el objetivo tiene que ser alcanzable.
+            rearmarTronoSiFalta();
             return nuevo;
         }
 
@@ -3966,8 +3969,23 @@
             return plan[plan.length - KB.PASILLOS_POR_SALA];
         }
 
+        // Si el objetivo sigue pendiente (el jefe no esta en la mesa) pero el plan
+        // da la sala del trono por hecha, se rearma: el plan tiene que poder
+        // colocar la sala del trono de verdad (S7).
+        function rearmarTronoSiFalta() {
+            const plan = appState.plan;
+            if (!plan || !plan.length) return false;
+            const trono = plan.find(s => s.esTrono);
+            if (!trono) return false;
+            if (!trono.completado || tronoAlcanzado()) return false;
+            trono.completado = false;
+            asegurarCaminoAlTrono();
+            return true;
+        }
+
         function siguienteSlotDelPlan() {
             if (!appState.plan || !appState.plan.length) reiniciarPlanExpedicion();
+            rearmarTronoSiFalta();
             while (appState.planIndex < appState.plan.length) {
                 const slot = appState.plan[appState.planIndex];
                 if (!slot.completado) {
