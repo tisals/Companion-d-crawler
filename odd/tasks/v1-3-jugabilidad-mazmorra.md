@@ -208,6 +208,20 @@ alternativa: el grupo se aburría y abandonaba.
 - Cuando la expedición se cierra, el cartel muestra **alternativas**: 🔄 Nueva expedición ·
   🗺️ Cambiar ambientación · 🏪 Mercado · 📜 Misiones.
 
+### L9 — Cierre de la v1.3 (2026-12-06)
+
+- PR #6 (v1.3.0) mergeado → release **v1.3.0**.
+- PR #8 + #9 (v1.3.1) mergeados → el botón "Actualizar" recarga siempre y avisa, la app
+  detecta que está vieja y el objetivo sale del tablero.
+- PR #10 (v1.3.2) mergeado → el trono se rearma si el plan lo daba por hecho y el objetivo
+  muestra las misiones con alternativas cuando la expedición se cierra.
+- Releases publicados: **v1.2.0**, **v1.2.1**, **v1.3.0**, **v1.3.2** (con tag y notas).
+- Versión final: **1.3.2**, cache `kikin-battles-v30`.
+
+**Pendiente para el DM (no bloqueante):** en Exterior, la sala del trono es el *Muelle* pero
+el jefe de misión es uno de la mazmorra (Cthulhu, Drácula, Nixar o Serpedraco). Si quiere un
+jefe propio para Exterior, es un cambio de catálogo (el Excel).
+
 ---
 
 ## Log
