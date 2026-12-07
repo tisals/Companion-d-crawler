@@ -2744,6 +2744,13 @@
                 ? etiquetaDelSlot(resumen.siguiente)
                 : 'La mazmorra está completa';
 
+            // Si la mesa es de otra ambientación que la activa, el DM tiene que
+            // saberlo: las losetas muestran el arte viejo (S5).
+            const ambienteMesa = ambientacionDeLaMesa();
+            const avisoAmbiente = (ambienteMesa && !ambienteMesa.startsWith('MIXTA') && ambienteMesa !== (appState.roomEnv || 'Caverna / Mazmorra'))
+                ? `<div class="text-[9px] text-amber-300 mt-1 leading-snug">⚠️ La mesa es de "${ambienteMesa}" y la ambientación activa es "${appState.roomEnv}". Tocá <strong>Reiniciar Mesa</strong> para que las losetas y la entrada sean de la ambientación activa.</div>`
+                : '';
+
             el.innerHTML = `
                 <div class="flex items-center justify-between gap-2">
                     <span class="font-bold text-[#c9a227] text-[11px]">🎯 Objetivo</span>
@@ -2754,13 +2761,56 @@
                     <span>Próximo: <strong class="text-white">${siguiente}</strong></span>
                     <span>Salas ${salasColocadas}/${resumen.salas || 0} · Losetas ${reveladas} · Libres ${libres}</span>
                 </div>
+                ${avisoAmbiente}
             `;
         }
 
+        // Ambiente de la mesa segun las losetas reveladas ('' si esta vacia o
+        // si mezcla ambientaciones). Sirve para avisar que la mesa es de otra
+        // ambientacion que la activa (S5).
+        function ambientacionDeLaMesa() {
+            const ambientes = {};
+            (appState.grid || []).forEach(c => {
+                if (!c.revealed || !c.tileName) return;
+                const def = (appState.tiles || []).find(t => t.name === c.tileName);
+                if (def && def.env) ambientes[def.env] = (ambientes[def.env] || 0) + 1;
+            });
+            const lista = Object.keys(ambientes);
+            if (lista.length === 1) return lista[0];
+            if (lista.length > 1) return 'MIXTA:' + lista.join(' + ');
+            return '';
+        }
+
         function setRoomEnv(env) {
+            const anterior = appState.roomEnv;
             appState.roomEnv = env;
             const el = document.getElementById('roomEnv');
             if (el) el.value = env;
+
+            // La mesa fisica no puede mezclar ambientaciones: si el DM cambia la
+            // ambientacion con la mesa ya explorada, se le pregunta y se
+            // reinicia. Antes la mesa quedaba con arte de interior y las
+            // losetas nuevas de exterior (S5).
+            if (anterior && anterior !== env) {
+                const exploradas = (appState.grid || []).filter(c => c.revealed).length;
+                if (exploradas > 1) {
+                    const ok = confirm(
+                        'Cambiar la ambientación de "' + anterior + '" a "' + env + '" reinicia la mesa.\n\n' +
+                        'Las losetas reveladas son de "' + anterior + '": en la mesa física no se puede ' +
+                        'mezclar un interior con un exterior.\n\n¿Reiniciar la mesa con "' + env + '"?'
+                    );
+                    if (!ok) {
+                        appState.roomEnv = anterior;
+                        if (el) el.value = anterior;
+                        return;
+                    }
+                    initGrid6x6();
+                    reiniciarPlanExpedicion();
+                    addAdventureLog('🗺️', 'Ambientación cambiada',
+                        'La mesa se reinició para "' + env + '": la entrada y las losetas son de la nueva ambientación.');
+                    renderTabletopMatrix();
+                }
+            }
             saveToLocalStorage();
         }
 
@@ -3789,7 +3839,7 @@
             // que entra siempre en la mesa 6x6. Con 5 salas la sala del trono se
             // quedaba sin 2x2 libre y el objetivo se perdia (S4).
             appState.plan = KB.buildExpeditionPlan({ salas: 4 });
-            appState.planVersion = 2;
+            appState.planVersion = 3;
             appState.planIndex = 0;
             return appState.plan;
         }
@@ -3797,15 +3847,53 @@
         // Migración v1.3: el plan viejo tenía 9 slots (sala, pasillo, sala...) y
         // se agotaba a la mitad de la partida (después venía una racha de
         // pasillos sin salas). El plan nuevo tiene 10 slots: 4 salas con 2
-        // pasillos entre ellas. Al migrar se conserva cuántos slots ya se
-        // habían completado (S4).
+        // pasillos entre ellas.
+        //
+        // El estado NO se copia por cuenta de slots (eso dejaba la sala del
+        // trono como único slot pendiente: el objetivo salía de primera). Se
+        // deriva del TABLERO: cuántas salas hay colocadas, cuántos pasillos y
+        // si el jefe ya está en la mesa (S4/S7).
         function migrarPlanExpedicion() {
-            const viejo = appState.plan;
-            const completados = (viejo || []).filter(s => s.completado).length;
             reiniciarPlanExpedicion();
             const nuevo = appState.plan;
-            for (let i = 0; i < completados && i < nuevo.length; i++) nuevo[i].completado = true;
-            appState.planIndex = Math.min(completados, nuevo.length);
+
+            let salasEnMesa = 0;
+            let pasillosEnMesa = 0;
+            let tronoCumplido = false;
+            (appState.grid || []).forEach(c => {
+                if (!c.revealed) return;
+                if (c.size === '16x16') {
+                    if (!c.isRoomChild) {
+                        salasEnMesa++;
+                        if (c.tokens && c.tokens.enemyData && c.tokens.enemyData.isBoss) tronoCumplido = true;
+                    }
+                    return;
+                }
+                // La entrada no cuenta como pasillo del plan.
+                if (c.tileName && c.tileName.toLowerCase().includes('entrada')) return;
+                pasillosEnMesa++;
+            });
+
+            let salasRestantes = salasEnMesa;
+            let pasillosRestantes = pasillosEnMesa;
+            for (const slot of nuevo) {
+                if (slot.esTrono) {
+                    // El trono se cumple solo si el jefe de misión ya está en la mesa.
+                    slot.completado = tronoCumplido;
+                    continue;
+                }
+                if (slot.tipo === 'sala') {
+                    if (salasRestantes > 0) { slot.completado = true; salasRestantes--; }
+                } else {
+                    if (pasillosRestantes > 0) { slot.completado = true; pasillosRestantes--; }
+                }
+            }
+
+            const primerPendiente = nuevo.find(s => !s.completado);
+            appState.planIndex = primerPendiente ? primerPendiente.index : nuevo.length;
+            // Si la partida quedó con el trono como único paso pendiente, se
+            // re-arma el tramo previo: el objetivo no puede salir de primera.
+            asegurarCaminoAlTrono();
             return nuevo;
         }
 
@@ -3824,7 +3912,12 @@
             if (!appState.plan || !appState.plan.length) reiniciarPlanExpedicion();
             while (appState.planIndex < appState.plan.length) {
                 const slot = appState.plan[appState.planIndex];
-                if (!slot.completado) return slot;
+                if (!slot.completado) {
+                    // El trono no puede ser el primer paso: si lo fuera, se
+                    // re-arma el tramo previo y se sigue con ese (S4/S7).
+                    if (slot.esTrono && asegurarCaminoAlTrono()) continue;
+                    return slot;
+                }
                 appState.planIndex++;
             }
             return extenderPlanExpedicion();
@@ -3886,6 +3979,30 @@
             if (!candidatas.length) candidatas = salas.slice();
             const n = (slot && slot.numeroSala) ? slot.numeroSala - 1 : 0;
             return candidatas[Math.min(n, candidatas.length - 1)];
+        }
+
+        // La sala del trono NUNCA es lo primero que aparece. Si el estado de la
+        // partida dejó el slot del trono como primer pendiente (migración de un
+        // plan viejo, sala reprogramada), se re-arma el tramo previo: una sala
+        // común y dos pasillos. Así el objetivo no se regala (S4/S7).
+        function asegurarCaminoAlTrono() {
+            const plan = appState.plan;
+            if (!plan || !plan.length) return false;
+            const trono = plan.find(s => s.esTrono);
+            if (!trono || trono.completado) return false;
+            if (!KB.tronoEsPrimerPendiente(plan)) return false;
+
+            const pos = plan.indexOf(trono);
+            plan.splice(pos, 0,
+                { tipo: 'sala', esTrono: false, numeroSala: 1, completado: false },
+                { tipo: 'pasillo', esTrono: false, completado: false },
+                { tipo: 'pasillo', esTrono: false, completado: false }
+            );
+            plan.forEach((s, i) => { s.index = i; });
+            appState.planIndex = pos;
+            addAdventureLog('👑', 'Camino al trono restaurado',
+                'La sala del trono estaba agendada como próximo paso: se agrega una sala y dos pasillos para que el objetivo no aparezca de primera.');
+            return true;
         }
 
         // Descubrimiento procedural inmediato al pisar/tocar una casilla con niebla
@@ -6124,7 +6241,9 @@
             // 3b. Aplicar el catálogo de cartas (enemigos, equipo, habilidades, misiones).
             aplicarCatalogoDeCartas(catalogoCartas);
             // 3c. El plan de expedición y el mercado se arman con la semilla de campaña.
-            if (!appState.plan || !appState.plan.length || appState.planVersion !== 2) migrarPlanExpedicion();
+            //     La versión 3 del plan re-deriva el estado desde el tablero: la v2
+            //     dejaba la sala del trono como primer paso pendiente.
+            if (!appState.plan || !appState.plan.length || appState.planVersion !== 3) migrarPlanExpedicion();
             if (!appState.mercado || !appState.mercado.equipo || !appState.mercado.equipo.length) generarMercado();
             // 4. Restaurar la vista del mapa (zoom y paneo guardados) y activar los gestos.
             restoreMapView();

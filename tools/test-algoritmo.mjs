@@ -220,6 +220,33 @@ test('2d. buildExpeditionPlan por defecto: 4 salas (la del trono es la ultima) +
 });
 
 /* -------------------------------------------------------------
+   2e. tronoEsPrimerPendiente: el objetivo no sale de primera
+   ------------------------------------------------------------- */
+test('2e. tronoEsPrimerPendiente: detecta cuando el trono quedo como primer paso', () => {
+    const plan = KB.buildExpeditionPlan({ salas: 4 });
+    assert.equal(KB.tronoEsPrimerPendiente(plan), false,
+        'en un plan nuevo el trono NO es el primer paso');
+
+    // Partida empezada: todo el plan cumplido menos el trono (pasó en una
+    // partida migrada) => el trono quedaría como primer paso: hay que detectarlo.
+    plan.forEach(s => { s.completado = true; });
+    plan[plan.length - 1].completado = false;
+    assert.equal(KB.tronoEsPrimerPendiente(plan), true,
+        'el trono como único pendiente SÍ es el primer paso');
+
+    // Si queda algo pendiente antes, no hace falta re-armar el camino.
+    plan[0].completado = false;
+    assert.equal(KB.tronoEsPrimerPendiente(plan), false,
+        'con una sala pendiente antes, el trono no es el primer paso');
+
+    // El trono ya cumplido: nunca es el primer paso.
+    const plan2 = KB.buildExpeditionPlan({ salas: 4 });
+    plan2.forEach(s => { s.completado = true; });
+    assert.equal(KB.tronoEsPrimerPendiente(plan2), false,
+        'el trono cumplido no es el primer paso');
+});
+
+/* -------------------------------------------------------------
    3. slotDeSala
    ------------------------------------------------------------- */
 test('3. slotDeSala(plan, 3) => 3ra sala; slotDeSala(plan, 5) => sala del trono', () => {
