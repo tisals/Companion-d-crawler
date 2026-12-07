@@ -1,7 +1,8 @@
 # Kikin Battles — v1.3: jugabilidad de la mazmorra (fidelidad a la carta y exploración con objetivo)
 
 **Objetivo:** corregir los 8 problemas reportados por el DM en la sesión de prueba (2026-12-06): el daño y la vida que no representan la carta del Excel, los botones de daño imposibles, el botón "Reportar" sin explicación, las rachas de pasillos sin salas, la loseta inicial que no es de la ambientación elegida, la mazmorra que se cerraba con las opciones de la app, el objetivo de la exploración que nunca se veía, y los monstruos principales que nunca aparecían.
-**Rama:** `feature/v1-3-jugabilidad-mazmorra` (desde `main`, que ya tiene la v1.2 mergeada). **Entrega:** `ask-on-risk` (preguntar antes de push/PR). **Commits:** work units de ~400 líneas autorales c/u, con tests y docs en el mismo commit.
+**Rama:** `fix/v1-3-jugabilidad-mazmorra` (desde `main`). **Entrega:** `ask-on-risk` → el DM pidió mandarlo; PR único con `size:exception` recomendado (los cambios del núcleo y los de la app son una sola unidad). **Commits:** work units de ~400 líneas autorales c/u, con tests y docs en el mismo commit.
+**PR:** https://github.com/tisals/Companion-d-crawler/pull/6 (issue #5, `type:bug`).
 **Runner de tests:** `node tools/test-algoritmo.mjs` (Node ≥18) + verificación manual en navegador (chrome-devtools MCP).
 **Alcance:** app PWA local-first (`index.html` + `js/algoritmo.js` + `js/catalogo.js` + `sw.js`). Sin backend.
 
