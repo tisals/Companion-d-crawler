@@ -143,6 +143,28 @@
 
 **Commits:** `fa32bd2` (núcleo + tests) · `6d46920` (app) · `08477da` + `5e56f8f` (docs).
 
+### L5 — Segundo pase, en la mesa del DM (2026-12-06)
+
+Dos hallazgos del DM jugando la v1.3 ya mergeada:
+
+1. **La sala del trono salía de primera.** La migración del plan copiaba la *cuenta* de slots
+   cumplidos del plan viejo (9 slots) al plan nuevo (10 slots): una partida con el plan viejo
+   agotado dejaba **solo el slot del trono pendiente** → el objetivo aparecía en la primera
+   loseta que se revelaba. La migración ahora **deriva el estado del tablero** (salas
+   colocadas, pasillos y si el jefe ya está en la mesa) y hay una regla dura: el trono nunca
+   es el primer paso pendiente (`KB.tronoEsPrimerPendiente`); si lo fuera, se re-arma el
+   tramo previo (una sala y dos pasillos).
+2. **Exterior seguía mostrando el arte equivocado.** La entrada y las losetas reveladas
+   conservaban el arte de la ambientación anterior: la mesa quedaba mezclando interior y
+   exterior (en la mesa física no se puede). Ahora, cambiar la ambientación con la mesa
+   explorada **pregunta y reinicia la mesa**, y si la mesa es de otra ambientación que la
+   activa, el cartel 🎯 lo avisa.
+
+**Verificado:** partida migrada → pendientes `[sala, pasillo, pasillo, sala(TRONO)]` (el
+trono no es el primero); partida nueva → el trono es el slot 10 de 10; jefe ya en la mesa →
+"✅ Objetivo alcanzado"; cambio de ambientación → mesa reiniciada con
+`ENTRADA-SALIDA ext X2.webp`. Tests: **49 de 49 OK**.
+
 ---
 
 ## Log

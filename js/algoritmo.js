@@ -134,6 +134,20 @@
         return { slots: p.length, salas: salas, pasillos: pasillos, trono: trono, siguiente: siguiente };
     }
 
+    // ¿La sala del trono quedo como primer paso pendiente? Si es asi, el
+    // objetivo "sale de primera" y hay que re-armar el tramo previo (S4/S7).
+    function tronoEsPrimerPendiente(plan) {
+        const p = plan || [];
+        let trono = null;
+        let primero = null;
+        for (let i = 0; i < p.length; i++) {
+            const slot = p[i];
+            if (slot.esTrono && !slot.completado && !trono) trono = slot;
+            if (!slot.completado && !primero) primero = slot;
+        }
+        return !!trono && primero === trono;
+    }
+
     // Devuelve el slot del plan que corresponde a la sala N (1-based).
     function slotDeSala(plan, numeroSala) {
         if (!plan) return null;
@@ -602,6 +616,7 @@
         // Plan
         buildExpeditionPlan: buildExpeditionPlan,
         resumenDelPlan: resumenDelPlan,
+        tronoEsPrimerPendiente: tronoEsPrimerPendiente,
         PASILLOS_POR_SALA: PASILLOS_POR_SALA,
         slotDeSala: slotDeSala,
         contarSalasReveladas: contarSalasReveladas,
