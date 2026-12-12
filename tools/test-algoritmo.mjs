@@ -957,6 +957,85 @@ test('19d. quitarDeRotacion: si el nombre no esta, no cambia nada', () => {
 });
 
 /* -------------------------------------------------------------
+   20. Dificultad cooperativa, probabilidades y fin de ronda
+   ------------------------------------------------------------- */
+test('20. clampPeligro acota a 0..10 y respeta minimo opcional', () => {
+    assert.equal(KB.clampPeligro(-3), 0);
+    assert.equal(KB.clampPeligro(15), 10);
+    assert.equal(KB.clampPeligro(2, 4), 4);
+    assert.equal(KB.clampPeligro(7, 4), 7);
+});
+
+test('20b. calcularProbabilidadesLoseta: dificil > media > facil en enemigos/trampas y viceversa en botin', () => {
+    for (const esSala of [true, false]) {
+        const f = KB.calcularProbabilidadesLoseta({ dificultad: 'facil', peligro: 3, esSala, gameMode: 'coop' });
+        const m = KB.calcularProbabilidadesLoseta({ dificultad: 'media', peligro: 3, esSala, gameMode: 'coop' });
+        const d = KB.calcularProbabilidadesLoseta({ dificultad: 'dificil', peligro: 3, esSala, gameMode: 'coop' });
+
+        assert.ok(d.enemy > m.enemy && m.enemy > f.enemy, `enemy debe subir con dificultad (sala=${esSala})`);
+        assert.ok(d.trap > m.trap && m.trap > f.trap, `trap debe subir con dificultad (sala=${esSala})`);
+        assert.ok(f.treasure > m.treasure && m.treasure > d.treasure, `treasure debe bajar con dificultad (sala=${esSala})`);
+        assert.ok(f.furniture > m.furniture && m.furniture > d.furniture, `furniture debe bajar con dificultad (sala=${esSala})`);
+    }
+});
+
+test('20c. calcularProbabilidadesLoseta: subir peligro incrementa amenazas y reduce botin', () => {
+    const baja = KB.calcularProbabilidadesLoseta({ dificultad: 'media', peligro: 1, esSala: true, gameMode: 'coop' });
+    const critica = KB.calcularProbabilidadesLoseta({ dificultad: 'media', peligro: 9, esSala: true, gameMode: 'coop' });
+    assert.ok(critica.enemy > baja.enemy);
+    assert.ok(critica.trap > baja.trap);
+    assert.ok(critica.treasure < baja.treasure);
+    assert.ok(critica.furniture < baja.furniture);
+
+    const trono = KB.calcularProbabilidadesLoseta({ dificultad: 'facil', peligro: 0, esSala: true, esTrono: true, gameMode: 'coop' });
+    assert.equal(trono.enemy, 1);
+
+    const comp = KB.calcularProbabilidadesLoseta({ dificultad: 'dificil', peligro: 10, esSala: true, gameMode: 'competitive' });
+    assert.equal(comp.enemy, 0);
+});
+
+test('20d. filtrarEventosPorPeligro filtra por umbral numerico, etiqueta y copias', () => {
+    const eventos = [
+        { num: 1, copias: 1, texto: 'Base', peligro: null },
+        { num: 2, copias: 1, texto: 'Medio', peligro: 4 },
+        { num: 3, copias: 1, texto: 'Alto', peligro: 'Alta' }
+    ];
+    assert.deepEqual(KB.filtrarEventosPorPeligro(eventos, 2, {}).map(e => e.num), [1]);
+    assert.deepEqual(KB.filtrarEventosPorPeligro(eventos, 4, {}).map(e => e.num), [1, 2]);
+    assert.deepEqual(KB.filtrarEventosPorPeligro(eventos, 6, {}).map(e => e.num), [1, 2, 3]);
+    assert.deepEqual(KB.filtrarEventosPorPeligro(eventos, 6, { 1: 1 }).map(e => e.num), [2, 3]);
+});
+
+test('20e. avanzarRondaCoop es determinista y escala peligro segun dificultad', () => {
+    const eventos = [
+        { num: 1, copias: 3, texto: 'Activa enemigos', peligro: 1 },
+        { num: 16, copias: 2, texto: 'Terror', peligro: 6 }
+    ];
+    const r1 = KB.avanzarRondaCoop({
+        dificultad: 'dificil',
+        peligro: 6,
+        ronda: 1,
+        amenazasActivas: 1,
+        eventos,
+        usados: {},
+        rng: KB.createRng('ronda-test')
+    });
+    const r2 = KB.avanzarRondaCoop({
+        dificultad: 'dificil',
+        peligro: 6,
+        ronda: 1,
+        amenazasActivas: 1,
+        eventos,
+        usados: {},
+        rng: KB.createRng('ronda-test')
+    });
+    assert.deepEqual(r1, r2);
+    assert.equal(r1.ronda, 2);
+    assert.equal(r1.peligroNuevo, 7);
+    assert.ok(r1.evento !== null, 'en dificil con peligro 7 debe disparar evento');
+});
+
+/* -------------------------------------------------------------
    Run
    ------------------------------------------------------------- */
 run();

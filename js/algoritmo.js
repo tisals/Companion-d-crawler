@@ -606,6 +606,190 @@
     }
 
     /* ---------------------------------------------------------
+       10. Dificultad cooperativa, probabilidades y rondas
+       --------------------------------------------------------- */
+    const DIFICULTADES_COOP = {
+        facil: {
+            id: 'facil',
+            etiqueta: 'Fácil',
+            peligroInicial: 1,
+            peligroMinimo: 0,
+            cadaRondasPeligro: 2,
+            soloConAmenazas: false,
+            probEventoBase: 0.35
+        },
+        media: {
+            id: 'media',
+            etiqueta: 'Media',
+            peligroInicial: 3,
+            peligroMinimo: 1,
+            cadaRondasPeligro: 1,
+            soloConAmenazas: true,
+            probEventoBase: 0.65
+        },
+        dificil: {
+            id: 'dificil',
+            etiqueta: 'Difícil',
+            peligroInicial: 6,
+            peligroMinimo: 4,
+            cadaRondasPeligro: 1,
+            soloConAmenazas: false,
+            probEventoBase: 0.90
+        }
+    };
+
+    function configDificultadCoop(dificultad) {
+        const key = String(dificultad || 'media').toLowerCase();
+        return DIFICULTADES_COOP[key] || DIFICULTADES_COOP.media;
+    }
+
+    function clampPeligro(valor, minOpcional) {
+        const min = Math.max(0, Number(minOpcional) || 0);
+        const v = Number(valor);
+        if (!isFinite(v)) return min;
+        return Math.max(min, Math.min(10, Math.round(v)));
+    }
+
+    function bandaPeligroIndex(valor) {
+        const v = Math.max(0, Number(valor) || 0);
+        for (let i = 0; i < ESCALA_PELIGRO.length; i++) {
+            if (v <= ESCALA_PELIGRO[i].hasta) return i;
+        }
+        return ESCALA_PELIGRO.length - 1;
+    }
+
+    function bandaPeligroPorEtiqueta(etiqueta) {
+        const norm = String(etiqueta || '').trim().toLowerCase();
+        if (!norm) return 0;
+        for (let i = 0; i < ESCALA_PELIGRO.length; i++) {
+            if (ESCALA_PELIGRO[i].etiqueta.toLowerCase() === norm) return i;
+        }
+        if (norm === 'critica') return 3;
+        return 0;
+    }
+
+    const PROB_BASE_LOSETA = {
+        sala: {
+            facil: { enemy: 0.70, trap: 0.30, treasure: 0.95, furniture: 0.90 },
+            media: { enemy: 0.90, trap: 0.50, treasure: 0.85, furniture: 0.75 },
+            dificil: { enemy: 0.98, trap: 0.75, treasure: 0.55, furniture: 0.45 }
+        },
+        pasillo: {
+            facil: { enemy: 0.25, trap: 0.20, treasure: 0.25, furniture: 0.20 },
+            media: { enemy: 0.35, trap: 0.35, treasure: 0.15, furniture: 0.10 },
+            dificil: { enemy: 0.55, trap: 0.50, treasure: 0.08, furniture: 0.05 }
+        }
+    };
+
+    function clamp01(n, min, max) {
+        return Math.max(min, Math.min(max, n));
+    }
+
+    function calcularProbabilidadesLoseta(opts) {
+        const o = opts || {};
+        const esSala = !!o.esSala;
+        const esTrono = !!o.esTrono;
+        const gameMode = o.gameMode || 'coop';
+
+        if (gameMode === 'competitive') {
+            return esSala
+                ? { enemy: 0, trap: 0.50, treasure: 0.90, furniture: 0.80 }
+                : { enemy: 0, trap: 1 / 3, treasure: 0, furniture: 0 };
+        }
+
+        const cfg = configDificultadCoop(o.dificultad);
+        const tabla = esSala ? PROB_BASE_LOSETA.sala : PROB_BASE_LOSETA.pasillo;
+        const base = tabla[cfg.id] || tabla.media;
+        const banda = bandaPeligroIndex(o.peligro != null ? o.peligro : cfg.peligroInicial);
+
+        const hostilOffset = banda * 0.05;
+        const botinOffset = banda * (esSala ? 0.04 : 0.03);
+
+        return {
+            enemy: esTrono ? 1 : clamp01(base.enemy + hostilOffset, 0, 1),
+            trap: clamp01(base.trap + hostilOffset, 0, 0.95),
+            treasure: clamp01(base.treasure - botinOffset, esSala ? 0.25 : 0.02, 1),
+            furniture: clamp01(base.furniture - botinOffset, esSala ? 0.20 : 0, 1)
+        };
+    }
+
+    function sortearTokensLoseta(opts) {
+        const o = opts || {};
+        const rng = o.rng || createRng(o.seed || 'kikin-battles');
+        const probs = calcularProbabilidadesLoseta(o);
+        return {
+            enemy: rng.chance(probs.enemy),
+            trap: rng.chance(probs.trap),
+            treasure: rng.chance(probs.treasure),
+            furniture: rng.chance(probs.furniture),
+            probabilidades: probs
+        };
+    }
+
+    function filtrarEventosPorPeligro(eventos, peligro, usados) {
+        const lista = Array.isArray(eventos) ? eventos : [];
+        const u = usados || {};
+        const pNum = Math.max(0, Number(peligro) || 0);
+        const bandaActual = bandaPeligroIndex(pNum);
+
+        return lista.filter(function (ev) {
+            if (!ev) return false;
+            const copias = Math.max(1, Number(ev.copias) || 1);
+            if ((u[ev.num] || 0) >= copias) return false;
+            if (ev.peligro === null || ev.peligro === undefined || ev.peligro === '') return true;
+            if (typeof ev.peligro === 'number' || !isNaN(Number(ev.peligro))) {
+                return pNum >= Number(ev.peligro);
+            }
+            return bandaActual >= bandaPeligroPorEtiqueta(ev.peligro);
+        });
+    }
+
+    function avanzarRondaCoop(opts) {
+        const o = opts || {};
+        const cfg = configDificultadCoop(o.dificultad);
+        const rng = o.rng || createRng(o.seed || 'kikin-battles');
+        const rondaAnterior = Math.max(1, Number(o.ronda) || 1);
+        const rondaNueva = rondaAnterior + 1;
+        const peligroAnterior = clampPeligro(
+            o.peligro != null ? o.peligro : cfg.peligroInicial,
+            cfg.peligroMinimo
+        );
+        const amenazas = Math.max(0, Number(o.amenazasActivas) || 0);
+
+        let subePeligro = false;
+        if (cfg.cadaRondasPeligro <= 1) {
+            subePeligro = !cfg.soloConAmenazas || amenazas > 0 || (rondaNueva % 2 === 0);
+        } else {
+            subePeligro = (rondaNueva % cfg.cadaRondasPeligro === 0);
+        }
+
+        const peligroNuevo = clampPeligro(
+            peligroAnterior + (subePeligro ? 1 : 0),
+            cfg.peligroMinimo
+        );
+        const banda = bandaPeligroIndex(peligroNuevo);
+        const probEvento = clamp01(cfg.probEventoBase + banda * 0.10, 0, 1);
+
+        let evento = null;
+        if (rng.chance(probEvento)) {
+            const candidatos = filtrarEventosPorPeligro(o.eventos, peligroNuevo, o.usados);
+            if (candidatos.length) {
+                evento = rng.pick(candidatos);
+            }
+        }
+
+        return {
+            ronda: rondaNueva,
+            dificultad: cfg.id,
+            peligroAnterior: peligroAnterior,
+            peligroNuevo: peligroNuevo,
+            nivelPeligro: nivelPeligro(peligroNuevo),
+            probEvento: probEvento,
+            evento: evento
+        };
+    }
+
+    /* ---------------------------------------------------------
        Exports
        --------------------------------------------------------- */
     const KB = {
@@ -650,8 +834,16 @@
         presupuestoDespliegue: presupuestoDespliegue,
         costoDeDespliegue: costoDeDespliegue,
         PRESUPUESTO_POR_JUGADORES: PRESUPUESTO_POR_JUGADORES,
-        // Peligro
-        nivelPeligro: nivelPeligro
+        // Peligro, dificultad y rondas
+        nivelPeligro: nivelPeligro,
+        DIFICULTADES_COOP: DIFICULTADES_COOP,
+        configDificultadCoop: configDificultadCoop,
+        clampPeligro: clampPeligro,
+        bandaPeligroIndex: bandaPeligroIndex,
+        calcularProbabilidadesLoseta: calcularProbabilidadesLoseta,
+        sortearTokensLoseta: sortearTokensLoseta,
+        filtrarEventosPorPeligro: filtrarEventosPorPeligro,
+        avanzarRondaCoop: avanzarRondaCoop
     };
 
     global.KB = KB;
