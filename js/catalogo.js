@@ -287,7 +287,8 @@
                 copias: numero(ev.copias, 1),
                 texto: texto(ev.texto),
                 enemigo: texto(ev.enemigo),
-                efecto: texto(ev.efecto)
+                efecto: texto(ev.efecto),
+                peligro: (ev.peligro !== null && ev.peligro !== undefined && ev.peligro !== '') ? ev.peligro : null
             });
         }
 

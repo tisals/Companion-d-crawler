@@ -1,7 +1,7 @@
 {
   "meta": {
     "fuente": "listado de cartas2.xlsx",
-    "generado": "2026-12-05T21:10:34Z",
+    "generado": "2026-12-12T22:15:15Z",
     "version": "1.0",
     "hojas": [
       "Cartas",
@@ -954,149 +954,179 @@
       "bonoVida": null,
       "bonoMov": null,
       "completo": true
+    },
+    {
+      "nombre": "mesa de tortura",
+      "descripcion": null,
+      "efecto": null,
+      "oro": null,
+      "ap": null,
+      "peligro": null,
+      "bonoDef": null,
+      "bonoAtq": null,
+      "bonoVida": null,
+      "bonoMov": null,
+      "completo": false
     }
   ],
   "misiones": [
     {
       "num": 1,
-      "texto": "recuperar la nucita de oro"
+      "texto": "1"
     },
     {
       "num": 2,
-      "texto": "Rescatar un compañero de la nicita de oro"
+      "texto": "1"
     },
     {
       "num": 3,
-      "texto": "Arregalr la red electrica para escapar a casa"
+      "texto": "1"
     },
     {
       "num": 4,
-      "texto": "Encontrar el carro y las piezas para repararlo"
+      "texto": "1"
     },
     {
       "num": 5,
-      "texto": "Abre la pueta del complejo para escapar con la nucita de oro"
+      "texto": "1"
     }
   ],
   "eventos": [
     {
       "num": 1,
-      "copias": 3,
-      "texto": "Todos los enemigos se activan asi:\nSi están en la misma casilla atacan o si no se mueven",
+      "copias": 1,
+      "texto": "3",
       "enemigo": null,
-      "efecto": "activar-todos"
+      "efecto": null,
+      "peligro": "Todos los enemigos se activan asi:\nSi están en la misma casilla atacan o si no se mueven"
     },
     {
       "num": 2,
       "copias": 1,
-      "texto": "Activa a Cthulhu si está en el tablero, si no se encuentra hace aparición.",
-      "enemigo": "Cthulhu",
-      "efecto": null
+      "texto": "1",
+      "enemigo": null,
+      "efecto": null,
+      "peligro": "Activa a Cthulhu si está en el tablero, si no se encuentra hace aparición."
     },
     {
       "num": 3,
       "copias": 1,
-      "texto": "Activa a Drácula si está en el tablero, si no se encuentra hace aparición.",
-      "enemigo": "Drácula",
-      "efecto": null
+      "texto": "1",
+      "enemigo": null,
+      "efecto": null,
+      "peligro": "Activa a Drácula si está en el tablero, si no se encuentra hace aparición."
     },
     {
       "num": 4,
       "copias": 1,
-      "texto": "Activa a Nixar si está en el tablero, si no se encuentra hace aparición.",
-      "enemigo": "Nixar",
-      "efecto": null
+      "texto": "1",
+      "enemigo": null,
+      "efecto": null,
+      "peligro": "Activa a Nixar si está en el tablero, si no se encuentra hace aparición."
     },
     {
       "num": 5,
       "copias": 1,
-      "texto": "Activa a Serpedraco si está en el tablero, si no se encuentra hace aparición.",
-      "enemigo": "Serpedraco",
-      "efecto": null
+      "texto": "1",
+      "enemigo": null,
+      "efecto": null,
+      "peligro": "Activa a Serpedraco si está en el tablero, si no se encuentra hace aparición."
     },
     {
       "num": 6,
       "copias": 1,
-      "texto": "Activa a Elementales si está en el tablero, si no se encuentra hace aparición.",
-      "enemigo": "Elementales",
-      "efecto": null
+      "texto": "1",
+      "enemigo": null,
+      "efecto": null,
+      "peligro": "Activa a Elementales si está en el tablero, si no se encuentra hace aparición."
     },
     {
       "num": 7,
       "copias": 1,
-      "texto": "Activa a Neofitos si no está en el tablero: roba otra carta de evento y luego baraja esta carta en la pila de robo.",
-      "enemigo": "Neofitos",
-      "efecto": "roba"
+      "texto": "1",
+      "enemigo": null,
+      "efecto": null,
+      "peligro": "Activa a Neofitos si no está en el tablero: roba otra carta de evento y luego baraja esta carta en la pila de robo."
     },
     {
       "num": 8,
       "copias": 1,
-      "texto": "Activa a Cíclope si está en el tablero, si no se encuentra hace aparición.",
-      "enemigo": "Cíclope",
-      "efecto": null
+      "texto": "1",
+      "enemigo": null,
+      "efecto": null,
+      "peligro": "Activa a Cíclope si está en el tablero, si no se encuentra hace aparición."
     },
     {
       "num": 9,
       "copias": 1,
-      "texto": "Activa a Cria Dragón si está en el tablero, si no se encuentra hace aparición.",
-      "enemigo": "Cria Dragón",
-      "efecto": null
+      "texto": "1",
+      "enemigo": null,
+      "efecto": null,
+      "peligro": "Activa a Cria Dragón si está en el tablero, si no se encuentra hace aparición."
     },
     {
       "num": 10,
       "copias": 1,
-      "texto": "Activa a Pictal si está en el tablero, si no se encuentra hace aparición.",
-      "enemigo": "Pictal",
-      "efecto": null
+      "texto": "1",
+      "enemigo": null,
+      "efecto": null,
+      "peligro": "Activa a Pictal si está en el tablero, si no se encuentra hace aparición."
     },
     {
       "num": 11,
       "copias": 1,
-      "texto": "Activa a Huggy-Kissy si está en el tablero, si no se encuentra hace aparición.",
-      "enemigo": "Huggy-Kissy",
-      "efecto": null
+      "texto": "1",
+      "enemigo": null,
+      "efecto": null,
+      "peligro": "Activa a Huggy-Kissy si está en el tablero, si no se encuentra hace aparición."
     },
     {
       "num": 12,
       "copias": 1,
-      "texto": "Activa a Medusa si está en el tablero, si no se encuentra hace aparición.",
-      "enemigo": "Medusa",
-      "efecto": null
+      "texto": "1",
+      "enemigo": null,
+      "efecto": null,
+      "peligro": "Activa a Medusa si está en el tablero, si no se encuentra hace aparición."
     },
     {
       "num": 13,
       "copias": 1,
-      "texto": "Activa a Camuflador si está en el tablero, si no se encuentra hace aparición.",
-      "enemigo": "Camuflador",
-      "efecto": null
+      "texto": "1",
+      "enemigo": null,
+      "efecto": null,
+      "peligro": "Activa a Camuflador si está en el tablero, si no se encuentra hace aparición."
     },
     {
       "num": 14,
       "copias": 1,
-      "texto": "Activa a Espectro si está en el tablero, si no se encuentra hace aparición.",
-      "enemigo": "Espectro",
-      "efecto": null
+      "texto": "1",
+      "enemigo": null,
+      "efecto": null,
+      "peligro": "Activa a Espectro si está en el tablero, si no se encuentra hace aparición."
     },
     {
       "num": 15,
       "copias": 1,
-      "texto": "Activa a Impostor si está en el tablero, si no se encuentra hace aparición.",
-      "enemigo": "Impostor",
-      "efecto": null
+      "texto": "1",
+      "enemigo": null,
+      "efecto": null,
+      "peligro": "Activa a Impostor si está en el tablero, si no se encuentra hace aparición."
     },
     {
       "num": 16,
-      "copias": 2,
-      "texto": "Terror: cuando los jugadores ven una sombra terrorifica deciden retroceder 2 casillas",
+      "copias": 1,
+      "texto": "2",
       "enemigo": null,
-      "efecto": "retroceder"
+      "efecto": null,
+      "peligro": "Terror: cuando los jugadores ven una sombra terrorifica deciden retroceder 2 casillas"
     },
     {
       "num": 17,
-      "copias": 2,
-      "texto": "Terror: los acontecimientos recientes te hacen agotar tanto, que no puedes moverte en el siguiente turno.",
+      "copias": 1,
+      "texto": "2",
       "enemigo": null,
-      "efecto": "agotamiento"
+      "efecto": null,
+      "peligro": "Terror: los acontecimientos recientes te hacen agotar tanto, que no puedes moverte en el siguiente turno."
     }
   ]
 }

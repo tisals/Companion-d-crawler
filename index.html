@@ -240,6 +240,7 @@
                                 <button onclick="resetMapZoom()" class="w-12 h-7 text-[10px] font-mono text-[#c9a227] hover:bg-[#1c1c24]" title="Volver al 100%"><span id="map-zoom-label">100%</span></button>
                                 <button onclick="zoomMapBy(1.25)" class="w-7 h-7 flex items-center justify-center text-[#9a9690] hover:text-[#c9a227] hover:bg-[#1c1c24] text-base leading-none" title="Acercar">+</button>
                             </div>
+                            <button onclick="finalizarRonda()" id="btn-fin-ronda" class="text-[10px] text-amber-300 hover:text-white bg-amber-950/50 px-2 py-0.5 rounded border border-amber-700/60" title="Cerrar ronda en Cooperativo: actualiza Peligro y evalúa evento adverso">⏭️ Fin Ronda (<span id="coop-round-val">1</span>)</button>
                             <button onclick="sacarEvento(null, 'Mesa')" class="text-[10px] text-[#c9a227] hover:text-[#ffd700] bg-[#1c180a] px-2 py-0.5 rounded border border-[#8a7020]" title="Sacar un evento del mazo">🎴 Evento</button>
                             <button onclick="armarMapaCompetitivo()" id="btn-armar-mapa" class="text-[10px] text-indigo-300 hover:text-white bg-indigo-950/40 px-2 py-0.5 rounded border border-indigo-900/60" title="Modo Competitivo: arma el mapa completo desde el inicio, con una base por jugador">🗺️ Armar mapa</button>
                             <button onclick="resetTabletopGrid()" class="text-[10px] text-rose-400 hover:text-rose-300 bg-rose-950/40 px-2 py-0.5 rounded border border-rose-900/60">
@@ -566,6 +567,29 @@
                     <button onclick="setGameMode('dungeon')" id="mode-opt-dungeon" class="p-3 rounded-lg border border-[#2a2a38] bg-[#121216] text-left transition">
                         <div class="font-bold text-xs text-white">Dungeon Crawler</div>
                         <div class="text-[10px] text-[#9a9690] mt-1">Eventos y narrativa. Costo: 2 AP.</div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Dificultad Cooperativa (asociada al Peligro) -->
+            <div id="coop-difficulty-card" class="dm-card p-4 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <h3 class="text-sm font-bold text-[#c9a227]">🔥 Dificultad Cooperativa &amp; Peligro</h3>
+                    <span class="text-[10px] text-[#9a9690]">Solo modo Cooperativo</span>
+                </div>
+                <p class="text-[10px] text-[#9a9690]">Define el Peligro inicial, la frecuencia de eventos adversos al finalizar cada ronda y las probabilidades de enemigos/trampas frente a tesoros/mobiliario.</p>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <button onclick="setCoopDifficulty('facil')" id="diff-opt-facil" class="p-3 rounded-lg border border-[#2a2a38] bg-[#121216] text-left transition">
+                        <div class="font-bold text-xs text-emerald-300">Fácil</div>
+                        <div class="text-[10px] text-[#9a9690] mt-1">Peligro inicial 1 (Baja). Más tesoros y mobiliario; eventos poco frecuentes.</div>
+                    </button>
+                    <button onclick="setCoopDifficulty('media')" id="diff-opt-media" class="p-3 rounded-lg border-2 border-[#c9a227] bg-[#121216] text-left transition">
+                        <div class="font-bold text-xs text-amber-300">Media</div>
+                        <div class="text-[10px] text-[#9a9690] mt-1">Peligro inicial 3 (Media). Balance estándar y eventos moderados por ronda.</div>
+                    </button>
+                    <button onclick="setCoopDifficulty('dificil')" id="diff-opt-dificil" class="p-3 rounded-lg border border-[#2a2a38] bg-[#121216] text-left transition">
+                        <div class="font-bold text-xs text-rose-300">Difícil</div>
+                        <div class="text-[10px] text-[#9a9690] mt-1">Peligro inicial 6 (Alta). Más enemigos y trampas; eventos constantes.</div>
                     </button>
                 </div>
             </div>
@@ -1272,6 +1296,8 @@
             openedTreasures: 0,
             exploredRooms: 0,
             gameMode: 'coop',
+            difficulty: 'media',
+            round: 1,
             players: 2,
             roomEnv: 'Caverna / Mazmorra',
             customEntities: DEFAULT_CUSTOM_ENTITIES,
@@ -2013,6 +2039,12 @@
             if (typeof appState.corridorsSinceLastRoom !== 'number') {
                 appState.corridorsSinceLastRoom = 0;
             }
+            if (!appState.difficulty || !KB.DIFICULTADES_COOP[appState.difficulty]) {
+                appState.difficulty = 'media';
+            }
+            if (typeof appState.round !== 'number' || appState.round < 1) {
+                appState.round = 1;
+            }
             // Migración v1.3: el escalado de vida era implícito (+25 por jugador
             // extra) y duplicaba la vida de la carta. Ahora es opt-in: sólo queda
             // activo si el DM lo encendió en Ajustes (S1).
@@ -2210,31 +2242,22 @@
 
         function generateRandomTileTokens(slot, esSala, semillaExtra) {
             const rng = KB.createRng((appState.seed || 0) + '|' + (semillaExtra || 0));
-            let hasEnemy = false;
-            let hasTrap = false;
-            let hasTreasure = false;
-            let hasFurniture = false;
             const esTrono = !!(slot && slot.esTrono);
-            // En COMPETITIVO no hay monstruos: se juegan los jugadores entre sí (S11).
             const sinMonstruos = (appState.gameMode === 'competitive');
 
-            if (esSala) {
-                // En Sala Plegable 16x16: 90% enemigo, trampas, cofres y mobiliario.
-                // La sala del trono SIEMPRE trae al jefe de la misión.
-                hasEnemy = esTrono ? true : rng.chance(0.90);
-                hasTrap = rng.chance(0.50);
-                hasTreasure = rng.chance(0.90);
-                hasFurniture = rng.chance(0.80);
-            } else {
-                // En Pasillos / Giros / Cruces (8x8): Regla D6 (2/6 Esbirro, 2/6 Trampa, 2/6 Despejado)
-                const roll = rng.int(1, 6);
-                if (roll === 1 || roll === 2) {
-                    hasEnemy = true;
-                } else if (roll === 3 || roll === 4) {
-                    hasTrap = true;
-                }
-            }
-            if (sinMonstruos) hasEnemy = false;
+            const sorteo = KB.sortearTokensLoseta({
+                dificultad: appState.difficulty || 'media',
+                peligro: appState.danger != null ? appState.danger : 1,
+                esSala: !!esSala,
+                esTrono: esTrono,
+                gameMode: appState.gameMode || 'coop',
+                rng: rng
+            });
+
+            let hasEnemy = sinMonstruos ? false : sorteo.enemy;
+            const hasTrap = sorteo.trap;
+            const hasTreasure = sorteo.treasure;
+            const hasFurniture = sorteo.furniture;
 
             const enemyData = hasEnemy ? getRandomEnemyForTile(slot) : null;
             if (hasEnemy && !enemyData) {
@@ -2257,7 +2280,7 @@
         // El Service Worker ya actualiza el código solo (network-first), pero en
         // el campo, con la app cacheada, conviene poder forzar la actualización:
         // este botón busca la versión nueva y recarga.
-        const APP_VERSION = '1.3.2';
+        const APP_VERSION = '1.4.0';
 
         // Última búsqueda de actualizaciones (para que el DM sepa cuándo se
         // chequeó la app y qué pasó) (S7).
@@ -2722,7 +2745,12 @@
         }
 
         function adjustDanger(delta) {
-            appState.danger = Math.max(0, appState.danger + delta);
+            if (appState.gameMode === 'coop') {
+                const cfg = KB.configDificultadCoop(appState.difficulty);
+                appState.danger = KB.clampPeligro((appState.danger || 0) + delta, delta < 0 ? 0 : cfg.peligroMinimo);
+            } else {
+                appState.danger = Math.max(0, appState.danger + delta);
+            }
             actualizarHud();
             saveToLocalStorage();
         }
@@ -2741,6 +2769,10 @@
             if (elPlayers) elPlayers.textContent = appState.players || 2;
             const statGold = document.getElementById('stat-gold');
             if (statGold) statGold.textContent = appState.gold || 0;
+            const elRound = document.getElementById('coop-round-val');
+            if (elRound) elRound.textContent = appState.round || 1;
+            const btnFinRonda = document.getElementById('btn-fin-ronda');
+            if (btnFinRonda) btnFinRonda.classList.toggle('hidden', appState.gameMode !== 'coop');
         }
 
         // Etiqueta legible de un slot del plan de expedición.
@@ -5092,6 +5124,11 @@
                 // "objetivo alcanzado" con la mesa vacía) (S7).
                 reiniciarPlanExpedicion();
                 appState.tronoAlcanzado = false;
+                appState.round = 1;
+                if (appState.gameMode === 'coop') {
+                    appState.danger = KB.configDificultadCoop(appState.difficulty).peligroInicial;
+                }
+                actualizarHud();
                 renderTabletopMatrix();
                 saveToLocalStorage();
             }
@@ -6221,6 +6258,65 @@
             addAdventureLog('🗺️', 'Mapa competitivo armado', `${n} bases (una por jugador) · ${totalSalas} salas · presupuesto de ${presupuestoDeJugador()} pts de despliegue por jugador.`);
         }
 
+        function renderCoopDifficultyUI() {
+            const active = (appState.difficulty || 'media').toLowerCase();
+            ['facil', 'media', 'dificil'].forEach(d => {
+                const btn = document.getElementById(`diff-opt-${d}`);
+                if (!btn) return;
+                btn.className = (d === active)
+                    ? "p-3 rounded-lg border-2 border-[#c9a227] bg-[#121216] text-left transition"
+                    : "p-3 rounded-lg border border-[#2a2a38] bg-[#121216] text-left transition opacity-80";
+            });
+            const card = document.getElementById('coop-difficulty-card');
+            if (card) {
+                card.classList.toggle('opacity-60', appState.gameMode !== 'coop');
+            }
+        }
+
+        function setCoopDifficulty(diff) {
+            const cfg = KB.configDificultadCoop(diff);
+            appState.difficulty = cfg.id;
+            appState.danger = cfg.peligroInicial;
+            renderCoopDifficultyUI();
+            const badge = document.getElementById('current-mode-badge');
+            if (badge && appState.gameMode === 'coop') {
+                badge.textContent = `Cooperativo · ${cfg.etiqueta}`;
+            }
+            actualizarHud();
+            saveToLocalStorage();
+            addAdventureLog('🔥', `Dificultad: ${cfg.etiqueta}`, `Peligro ajustado a ${cfg.peligroInicial} (${KB.nivelPeligro(cfg.peligroInicial)}).`);
+        }
+
+        function finalizarRonda() {
+            if (appState.gameMode !== 'coop') return;
+            const amenazasActivas = (appState.grid || []).filter(c => c.revealed && !c.isRoomChild && c.tokens && c.tokens.enemy).length;
+            const rng = KB.createRng((appState.seed || 0) + '|ronda|' + (appState.round || 1));
+            const res = KB.avanzarRondaCoop({
+                dificultad: appState.difficulty || 'media',
+                peligro: appState.danger,
+                ronda: appState.round || 1,
+                amenazasActivas: amenazasActivas,
+                eventos: eventosCatalogo(),
+                usados: eventosUsados(),
+                rng: rng
+            });
+
+            appState.round = res.ronda;
+            appState.danger = res.peligroNuevo;
+            actualizarHud();
+
+            if (res.evento) {
+                const usados = eventosUsados();
+                usados[res.evento.num] = (usados[res.evento.num] || 0) + 1;
+                addAdventureLog('⚠️', `Fin de Ronda ${res.ronda} · Evento #${res.evento.num}`, `Peligro ${res.peligroNuevo} (${res.nivelPeligro}) — ${res.evento.texto}`);
+                renderMazoEventos();
+                showFloatingEventBanner(res.evento);
+            } else {
+                addAdventureLog('⏳', `Fin de Ronda ${res.ronda}`, `Peligro ${res.peligroNuevo} (${res.nivelPeligro}). Sin evento adverso en esta ronda.`);
+            }
+            saveToLocalStorage();
+        }
+
         // --- 10. AJUSTES, MODOS Y EXPORTACIÓN/IMPORTACIÓN JSON ---
         function setGameMode(mode) {
             appState.gameMode = mode;
@@ -6234,7 +6330,12 @@
             });
 
             const labels = { coop: 'Cooperativo', competitive: 'Competitivo', dungeon: 'Dungeon Crawler' };
-            document.getElementById('current-mode-badge').textContent = labels[mode];
+            const diffCfg = KB.configDificultadCoop(appState.difficulty);
+            document.getElementById('current-mode-badge').textContent = (mode === 'coop')
+                ? `${labels[mode]} · ${diffCfg.etiqueta}`
+                : labels[mode];
+            renderCoopDifficultyUI();
+            actualizarHud();
             // En competitivo el presupuesto de despliegue manda POR JUGADOR (S11): si
             // alguna cuadrilla lo excede, se avisa para que el DM lo ajuste.
             if (mode === 'competitive') {

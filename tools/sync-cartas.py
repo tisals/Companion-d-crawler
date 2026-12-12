@@ -848,11 +848,20 @@ def parsear_otras(hoja):
             numero = int(fila[1])
         except (TypeError, ValueError):
             continue
+        peligro_raw = fila[4] if len(fila) > 4 else None
+        peligro = None
+        if peligro_raw is not None and str(peligro_raw).strip() != "":
+            val_str = str(peligro_raw).strip()
+            try:
+                peligro = int(float(val_str))
+            except (TypeError, ValueError):
+                peligro = val_str
         filas.append({
             "tipo": tipo,
             "num": numero,
             "copias": int(fila[2]) if fila[2] is not None else 1,
             "texto": str(fila[3]).strip() if len(fila) > 3 and fila[3] is not None else "",
+            "peligro": peligro,
         })
     return filas
 
@@ -976,6 +985,7 @@ def main():
                         "texto": fila["texto"],
                         "enemigo": enemigo,
                         "efecto": efecto,
+                        "peligro": fila.get("peligro"),
                     })
             misiones.sort(key=lambda m: m["num"])
             eventos.sort(key=lambda e: e["num"])
